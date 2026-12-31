@@ -6,7 +6,7 @@
 <meta name="description" content="친구만나기">
 <meta property="og:title" content="오랜만이구먼 · 3D 동창회">
 <meta property="og:description" content="링크를 누르면 바로 캠퍼스로 들어와요. 앱 설치는 필요 없어요.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta id="vp" name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#3b3566">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +17,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#3b3566;color:var(--ink);
  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;word-break:keep-all}
+/* 아이폰에서 화면이 확대되거나 밀리지 않게: 밀어야 하는 곳만 허용 */
+html,body{position:fixed;inset:0;width:100%;touch-action:none}
+#opts{touch-action:pan-x;overscroll-behavior:contain}.pop>section{touch-action:pan-y;overscroll-behavior:contain}.pop .mscroll{touch-action:pan-x pan-y}
 h1,h2,.jua{font-family:Jua,"Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;font-weight:400;margin:0;line-height:1.1}
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
@@ -1291,7 +1294,19 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.a
 const isTyping=()=>/INPUT/.test((document.activeElement||{}).tagName);
 addEventListener('keydown',e=>{if(!playing)return;if(e.key==='Escape'){closePop();chat(false)}if(isTyping()||e.isComposing)return;keys[e.code]=1;if(e.repeat)return;if(e.code==='Space'){e.preventDefault();jump()}if(e.code==='KeyF')attack();if(e.code==='KeyQ')eat();if(e.code==='KeyE'&&spot)spot.f();if(e.code==='Enter'&&document.activeElement===document.body){e.preventDefault();chat(true)}});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0;stick.x=stick.y=0});
-document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());
+for(const t of ['gesturestart','gesturechange','gestureend'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&Math.abs(e.scale-1)>.01))e.preventDefault()},{passive:false});
+/* 두 번 톡톡 확대 막기 */
+let tapT=0;document.addEventListener('touchend',e=>{const n=performance.now(),x=e.target.closest&&e.target.closest('button,input,canvas');if(n-tapT<350&&!x)e.preventDefault();tapT=n},{passive:false});
+/* 그래도 확대되거나 밀렸으면 원래대로 */
+const VP=$('#vp').content;let vpT;
+function unzoom(){
+  const v=window.visualViewport,typing=isTyping();if(!typing&&(scrollX||scrollY||document.body.scrollTop||document.body.scrollLeft)){window.scrollTo(0,0);document.body.scrollTop=document.body.scrollLeft=0}
+  if(v&&v.scale>1.01&&!typing){const m=$('#vp');m.content=VP+',minimum-scale=1';clearTimeout(vpT);vpT=setTimeout(()=>{m.content=VP},400)}
+}
+if(window.visualViewport)for(const t of ['resize','scroll'])visualViewport.addEventListener(t,()=>{clearTimeout(unzoom.t);unzoom.t=setTimeout(unzoom,150)});
+addEventListener('focusout',()=>setTimeout(unzoom,250));addEventListener('pageshow',()=>setTimeout(unzoom,300));setTimeout(unzoom,800);
+document.addEventListener('dblclick',e=>e.preventDefault());
 function jump(){if(me.y<=.01&&me.down<=0){me.vy=8.200;me.y=.02;Sfx.jump()}}
 let hold=null;$('#hit').addEventListener('pointerdown',e=>{e.preventDefault();attack();clearInterval(hold);hold=setInterval(attack,120)});for(const t of ['pointerup','pointercancel','pointerleave'])$('#hit').addEventListener(t,()=>clearInterval(hold));
 $('#jump').addEventListener('pointerdown',jump);$('#pot').addEventListener('pointerdown',e=>{e.preventDefault();if(bag.pot)eat()});$('#pot').onclick=()=>{if(!bag.pot&&performance.now()-eatT>600)eat()};$('#use').onclick=()=>spot&&spot.f();

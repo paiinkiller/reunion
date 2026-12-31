@@ -1100,7 +1100,7 @@ function monDied(id,ty,by,x,z){
   if(ty===4){log('','기말고사가 끝났다! 종강이다!');Sfx.up()}
 }
 function bopMe(d,x,z,n){if(me.down>0||me.safe>0)return;me.safe=.8;me.hp-=d;const a=Math.atan2(me.x-x,me.z-z);me.kx=Math.sin(a)*8;me.kz=Math.cos(a)*8;me.vy=3.500;me.y+=.01;$('#flash').style.opacity=.75;setTimeout(()=>$('#flash').style.opacity=0,120);Sfx.ow();num('-'+Math.round(d),me.x,2.100,me.z,'o');if(navigator.vibrate)navigator.vibrate(40);
-  if(me.hp<=0){me.hp=0;me.down=3;const was=bag.lv;bag.lv=Math.max(1,bag.lv-1);bag.xp=0;saveBag();toast(was>1?`${n||'몬스터'}에게 당했어요. 레벨이 ${was}에서 ${bag.lv}로 떨어졌어요`:`${n||'몬스터'}에게 당했어요. 모은 경험치가 사라졌어요`,3500)}hud()}
+  if(me.hp<=0){me.hp=0;me.down=3;toast(`${n||'몬스터'}에게 당했어요. 잠깐 쉬는 중`)}hud()}
 let respawn=[];
 function leadTick(dt){
   if(!Net.settled)return;

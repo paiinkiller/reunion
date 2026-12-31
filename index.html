@@ -851,7 +851,7 @@ const Net={
     for(const p of [...this.peers.values()]){this.peers.delete(p.id);this.on.leave(p);setTimeout(()=>this.close(p),500)}
   },
   get online(){return this.clients.some(c=>c.connected)},
-  hello(ask){this.send({t:'hi',ask:ask?1:0,j:this.joined,...this.on.profile()},{bus:true})},
+  hello(ask){this.send({t:'hi',ask:ask?1:0,j:this.joined,aw:document.hidden?1:0,...this.on.profile()},{bus:true})},
   async bus(o){
     if(!this.key||!this.online)return;const cs=this.clients;
     const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.key,new TextEncoder().encode(JSON.stringify(o))));
@@ -882,7 +882,7 @@ const Net={
     if(p.seen.has(o.s))return;p.seen.add(o.s);if(p.seen.size>600){let n=300;for(const k of p.seen){p.seen.delete(k);if(!--n)break}}
     p.last=performance.now();
     if(o.t==='hi'){
-      p.j=+o.j||0;if(!this.settled&&this.joined<=p.j)this.joined=p.j+1;
+      p.away=!!o.aw;p.j=+o.j||0;if(!this.settled&&this.joined<=p.j)this.joined=p.j+1;
       this.on.prof(p,o);if(o.ask)this.hello(false);return;
     }
     if(o.t==='sg'){this.signal(p,o.d);return}
@@ -899,7 +899,14 @@ const Net={
   drop(p){this.close(p);this.peers.delete(p.id);this.on.leave(p)},
   close(p){try{p.pc&&p.pc.close()}catch(e){}if(p.au){p.au.srcObject=null;p.au.remove();p.au=null}p.pc=p.dc=null;p.snd=null},
   /* 방에 가장 먼저 온 사람이 몬스터와 미니게임을 진행. 나가면 다음 사람이 이어받음 */
-  leader(){let id=this.settled?this.id:null,j=this.settled?this.joined:Infinity;for(const p of this.peers.values())if(p.j<j||(p.j===j&&p.id<id)){j=p.j;id=p.id}return id},
+  leader(){
+    let id=null,j=Infinity;const n=performance.now(),pick=all=>{
+      if(this.settled&&(all||!document.hidden)){id=this.id;j=this.joined}
+      for(const p of this.peers.values()){if(!all&&(p.away||n-p.last>3000))continue;if(p.j<j||(p.j===j&&p.id<id)){j=p.j;id=p.id}}};
+    pick(false);if(!id)pick(true);return id;  // 창을 나간 사람은 빼고 고름
+  },
+  /* 창을 나갔다 돌아오면 옛 상태로 진행을 되찾지 않고 맨 뒷순서로 */
+  yield(){let m=0;for(const p of this.peers.values())if(!p.away)m=Math.max(m,p.j);if(m&&this.joined<=m)this.joined=m+1;this.hello(true)},
   get lead(){return this.leader()===this.id},
   mk(p,g){
     this.close(p);if(typeof RTCPeerConnection==='undefined')return null;
@@ -1089,6 +1096,7 @@ Net.on={
       case 'gf':if(Net.lead)finish(p.id,f(o.ms));break;
       case 'sn':if([0,1,2,3].includes(o.v)){seasonT=performance.now();if(o.v!==season){showSeason(o.v);toast(`${p.name} 님이 ${['봄으로','여름으로','가을로','겨울로'][o.v]} 바꿨어요`)}}break;
       case 'tn':{const v=clamp(f(o.v),0,6e5);log('',`${p.name} 님 10초 맞추기: ${tenText(v)}`);if(!p.rec[1]||tenGap(v)<tenGap(p.rec[1]))p.rec[1]=v;if(popK==='ten')openTen.rec();break}
+      case 'aw':p.away=true;break;
       case 'za':if(p.id===Net.leader())zaStart(o);break;
       case 'zb':if(Net.lead)zomBonus(p.id);break;
       case 'zd':if(Net.lead)zomOut(p.id);break;
@@ -1379,7 +1387,7 @@ function leave(){
   if(location.protocol!=='file:')try{history.replaceState(null,'',location.pathname)}catch(e){}
 }
 async function awake(){try{if('wakeLock' in navigator)await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing){last=performance.now();awake();Sfx.ctx();if(Net.key)Net.hello(true)}});
+document.addEventListener('visibilitychange',()=>{if(!playing||!Net.key)return;if(document.hidden){Net.send({t:'aw'});Net.hello(false)}else{last=performance.now();awake();Sfx.ctx();Net.yield()}});
 
 /* ============ 매 순간 ============ */
 function meTick(dt){
@@ -1435,7 +1443,7 @@ function step(dt){
   camTick(dt);fxTick(dt);if(playing){tagTick(me,dt,myName,talkT>0);if((uiT-=dt)<0){uiT=.05;miniTick();spotTick()}}
 }
 function loop(n){
-  requestAnimationFrame(loop);const raw=(n-last)/1000;last=n;const dt=clamp(raw,.001,.05);step(dt);renderer.render(scene,camera);
+  requestAnimationFrame(loop);const raw=(n-last)/1000;last=n;if(raw>2.500&&playing&&Net.key)Net.yield();const dt=clamp(raw,.001,.05);step(dt);renderer.render(scene,camera);
   // 느린 휴대폰이면 화면 선명도를 조금 낮춰 부드럽게
   frames++;if(raw>.03&&raw<.3)slow++;if(frames>=120){if(slow>70&&pixel<=1&&!window.RU_TEST&&sun.castShadow){grassM.visible=false;sun.castShadow=false}else if(slow>70&&pixel>1&&!window.RU_TEST){pixel=Math.max(1,pixel-.35);renderer.setPixelRatio(pixel);size()}frames=slow=0}
 }

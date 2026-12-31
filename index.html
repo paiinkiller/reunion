@@ -58,6 +58,8 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .glass{background:#2b2547c4;border-radius:16px}
 #me{position:absolute;left:calc(var(--sl) + 12px);top:calc(var(--st) + 12px);display:flex;flex-direction:column;gap:7px;align-items:flex-start}
 #room{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 11px;font-size:16px}
+#r1{display:flex;gap:7px}#codeT{height:44px;padding:0 11px;font-size:15px;font-weight:600;letter-spacing:.04em;color:var(--sun)}
+@media(max-width:359px){#room{padding:0 9px 0 8px;font-size:14px;gap:6px}#r1{gap:4px}#codeT{padding:0 6px;font-size:13px;letter-spacing:0}}
 #room i{width:10px;height:10px;border-radius:50%;background:var(--sun)}
 #room i.ok{background:#63e0a0}
 #stat{padding:7px 12px 9px;width:158px;font-size:14px}
@@ -162,7 +164,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 
 <div id="hud" hidden>
   <div id="me">
-    <button id="room" class="glass"><i id="dot"></i><span id="roomT"></span></button>
+    <div id="r1"><button id="room" class="glass"><i id="dot"></i><span id="roomT"></span></button><button id="codeT" class="glass" aria-label="방 코드 복사"></button></div>
     <div id="stat" class="glass"><div><span id="lv"></span><span id="coin"></span></div><span class="bar"><b id="hpb"></b></span><span class="bar x"><b id="xpb"></b></span></div>
     <button id="bExit" class="glass">나가기</button>
   </div>
@@ -741,7 +743,7 @@ let toastT;const toast=(t,ms=2200)=>{const e=$('#toast');e.textContent=t;e.style
 function log(who,text){const p=document.createElement('p');if(who){const b=document.createElement('b');b.textContent=who;p.append(b)}else p.className='sys';p.append(text);const L=$('#log');L.append(p);while(L.children.length>5)L.firstChild.remove();setTimeout(()=>{p.style.opacity=0;setTimeout(()=>p.remove(),700)},who?14000:6000)}
 function hud(){
   $('#lv').textContent='Lv.'+bag.lv;$('#coin').textContent=bag.coin.toLocaleString()+'냥';$('#hpb').style.width=clamp(me.hp,0,100)+'%';$('#xpb').style.width=bag.xp/xpNeed()*100+'%';
-  const n=Net.peers.size+1;$('#roomT').textContent=n>1?n+'명 모임':'친구 부르기';$('#dot').className=Net.online?'ok':'';
+  const n=Net.peers.size+1;$('#roomT').textContent=n>1?n+'명 모임':'친구 부르기';$('#dot').className=Net.online?'ok':'';$('#codeT').textContent=Net.code;
 }
 const v3=new THREE.Vector3();
 function project(x,y,z){v3.set(x,y,z).project(camera);return v3.z>1?null:[(v3.x*.5+.5)*innerWidth,(-v3.y*.5+.5)*innerHeight]}
@@ -1005,7 +1007,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());document.addEven
 function jump(){if(me.y<=.01&&me.down<=0){me.vy=8.200;me.y=.02;Sfx.jump()}}
 let hold=null;$('#hit').addEventListener('pointerdown',e=>{e.preventDefault();attack();clearInterval(hold);hold=setInterval(attack,120)});for(const t of ['pointerup','pointercancel','pointerleave'])$('#hit').addEventListener(t,()=>clearInterval(hold));
 $('#jump').addEventListener('pointerdown',jump);$('#use').onclick=()=>spot&&spot.f();
-$('#bPlay').onclick=openPlay;$('#bEmo').onclick=openEmo;$('#bChat').onclick=()=>chat(true);$('#mini').onclick=openMap;$('#room').onclick=openRoom;$('#popX').onclick=closePop;$('#pop').onclick=e=>{if(e.target===$('#pop'))closePop()};
+$('#bPlay').onclick=openPlay;$('#bEmo').onclick=openEmo;$('#bChat').onclick=()=>chat(true);$('#mini').onclick=openMap;$('#room').onclick=openRoom;$('#codeT').onclick=async()=>{try{await navigator.clipboard.writeText(Net.code);toast('방 코드를 복사했어요')}catch(e){openRoom()}};$('#popX').onclick=closePop;$('#pop').onclick=e=>{if(e.target===$('#pop'))closePop()};
 function chat(on){$('#chatbar').hidden=!on;const i=$('#chatIn');if(on){i.focus({preventScroll:true});window.scrollTo(0,0)}else{i.blur();window.scrollTo(0,0)}}
 $('#chatX').onclick=()=>chat(false);
 $('#chatbar').onsubmit=e=>{e.preventDefault();const i=$('#chatIn'),t=i.value.trim();if(!t){chat(false);return}i.value='';log(myName,t);say(me,t);if(Net.peers.size)Net.send({t:'c',m:t})};
@@ -1024,7 +1026,7 @@ $('#showCode').onclick=()=>{$('#codeRow').hidden=false;$('#alt').hidden=true;$('
 const UA=navigator.userAgent;if(/KAKAOTALK/i.test(UA)){$('#kakao').hidden=false;$('#kakaoBtn').onclick=()=>{location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}}
 function enter(code,fresh){
   myName=$('#name').value.trim().slice(0,8);if(!myName){$('#name').focus();$('#name').placeholder='이름을 먼저 적어 주세요';return}
-  store.set('name',myName);Sfx.ctx();playing=true;$('#menu').hidden=true;$('#hud').hidden=false;scene.remove(menuAv.g);me.id=Net.id;me.av=new Avatar(look);me.tag=mkTag();scene.add(me.av.g);tp(20+rnd(-4,4),4+rnd(-1.5,1.5));me.r=Math.PI;yaw=0;micUI();hud();
+  store.set('name',myName);Sfx.ctx();playing=true;$('#menu').hidden=true;$('#hud').hidden=false;scene.remove(menuAv.g);me.id=Net.id;me.av=new Avatar(look);me.tag=mkTag();scene.add(me.av.g);tp(20+rnd(-4,4),4+rnd(-1.5,1.5));me.r=Math.PI;yaw=0;micUI();Net.code=code;hud();
   Net.start(code,fresh).catch(()=>toast('연결 준비를 못 했어요. https 주소로 열어 주세요',5000));if(location.protocol!=='file:')try{history.replaceState(null,'','?r='+code)}catch(e){}
   toast(fresh?'왼쪽 위 버튼으로 친구를 불러요. 기다리는 동안 몬스터 사냥!':'친구들을 찾는 중…',4500);awake();
 }

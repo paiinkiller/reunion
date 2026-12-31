@@ -88,7 +88,8 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #jump{right:98px;bottom:0;width:60px;height:60px;background:#2b2547c4}
 #pot{right:15px;bottom:102px;width:62px;height:62px;background:#2b2547d9;border:3px solid var(--sun)!important}#pot b{position:absolute;right:-7px;top:-7px;min-width:26px;height:26px;border-radius:13px;background:var(--sun);color:var(--ink);font-size:15px;line-height:26px;padding:0 5px;text-align:center}#pot.none svg{opacity:.4}#pot.none b{background:#d9cfd6}
 #use{right:0;bottom:176px;height:48px;width:auto!important;border-radius:24px!important;padding:0 18px;background:var(--sun);color:var(--ink)!important;font-size:16px!important;white-space:nowrap}
-#acts button:active{transform:scale(.93)}
+#acts button:active,#hit.dn{transform:scale(.93)}
+#acts button{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #dock{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 10px);display:flex;justify-content:center;gap:8px}
 #dock button{height:52px;min-width:66px;padding:5px 10px 0;font-size:12.5px;display:flex;flex-direction:column;align-items:center;line-height:1.35;color:#fff}
 #dock svg{width:23px;height:23px}
@@ -887,6 +888,8 @@ const PETS=[{n:'혼자 다니기',c:0,t:'친구는 지금 없음'},
  {n:'아기 용',c:20000,t:'불은 아직 못 뿜음',s:1,b:'#6fd0a0',y:'#fff0b8',horn:'#ffcf5a',wing:'#ff9a6a',tail:'dragon',ear:0,snd:'크앙',l:['크앙! …안 무서워?','불 뿜는 거 연습 중','나 커지면 태워 줄게','콜록, 연기 났다']},
  {n:'유니콘',c:30000,t:'무지개 갈기',s:1.120,b:'#ffffff',y:'#fff3fb',ear:'horse',uni:'#ffd35a',mane:'rainbow',tail:'rainbow',long:1,hoof:'#ffc6e6',snd:'반짝',l:['반짝반짝','소원 하나만 말해 봐','무지개 밟아 봤어?','넌 이미 빛나']},
  {n:'왕다람쥐',c:60000,t:'도토리 왕국의 임금님',s:1.150,b:'#c9793a',y:'#fff0d8',ear:'tuft',tail:'king',crown:'#ffcf3a',acorn:1,sit:1,stripe:'#8a4a22',cheek:1.300,snd:'찍',l:['짐이 바로 왕이니라','도토리를 바쳐라!','꼬리는 만지지 말거라… 조금은 돼','여봐라, 떡볶이를 대령하라','짐의 볼은 도토리 창고니라','오늘도 용맹하구나, 내 친구']}];
+/* 데리고 다니면 몬스터·나무·차에서 얻는 냥과 경험치가 늘어남(%) */
+[2,3,4,5,6,7,8,10,12,14,16,18,20,23,26,29,32,36,42,60].forEach((a,i)=>PETS[i+1].a=a);
 const RAINBOW=['#ff7a9a','#ffc35c','#8fe08a','#7ab8ff','#c79bff'],petCache={};
 function petParts(i){
   if(petCache[i])return petCache[i];const p=PETS[i],B1=new Batch(),H=new Batch(),T=new Batch(),dk=(c,k)=>'#'+new THREE.Color(c).multiplyScalar(k).getHexString();
@@ -1271,7 +1274,7 @@ function hurt(id,d,by,kx,kz){
   const o=mons.get(id);if(!o)return;o.hp-=d;o.lt=performance.now();o.by.add(by);o.tgt=by;o.anger=7;const k=isB(o.ty)?1.5:9;o.kx=clamp(kx,-1,1)*k;o.kz=clamp(kz,-1,1)*k;if(o.hp>0)return;
   const m={t:'k',i:id,y:o.ty,by:nearBy(o.by,o,isB(o.ty)?40:28),x:+o.x.toFixed(1),z:+o.z.toFixed(1)};if(Net.peers.size)Net.send({...m});monDied(m.i,m.y,m.by,m.x,m.z);sendMons();
 }
-function gain(c,xp,x,z){bag.coin+=c;bag.xp+=xp;num('+'+c.toLocaleString()+'냥',x,2.300,z,'c');const l0=bag.lv;while(bag.xp>=xpNeed()&&bag.lv<LVMAX){bag.xp-=xpNeed();bag.lv++}if(bag.lv>l0){me.hp=100;Sfx.up();petSay('lv');toast(bag.lv>=LVMAX?'최고 레벨 100을 달성했어요!':`레벨 ${bag.lv}! 더 세게 때려요`,3000);burst(me.x,1.500,me.z,'#ffc35c',24,7)}if(bag.lv>=LVMAX)bag.xp=0;saveBag();hud()}
+function gain(c,xp,x,z){const pb=1+(PETS[look.pt].a||0)/100;c=Math.round(c*pb);xp=Math.round(xp*pb);bag.coin+=c;bag.xp+=xp;num('+'+c.toLocaleString()+'냥',x,2.300,z,'c');const l0=bag.lv;while(bag.xp>=xpNeed()&&bag.lv<LVMAX){bag.xp-=xpNeed();bag.lv++}if(bag.lv>l0){me.hp=100;Sfx.up();petSay('lv');toast(bag.lv>=LVMAX?'최고 레벨 100을 달성했어요!':`레벨 ${bag.lv}! 더 세게 때려요`,3000);burst(me.x,1.500,me.z,'#ffc35c',24,7)}if(bag.lv>=LVMAX)bag.xp=0;saveBag();hud()}
 function monDied(id,ty,by,x,z){
   const o=mons.get(id),T=MON[ty];if(!T)return;if(o){x=o.g.position.x;z=o.g.position.z;delMon(o)}
   burst(x,1,z,['#8fd694','#d83f68','#a78fd6','#e58a4e','#ffc35c','#a06a4c','#d6923f','#4fae74','#fdfbf4'][ty],isB(ty)?50:16,isB(ty)?10:6);if(dist({x,z},me)<30)Sfx.coin();
@@ -1672,7 +1675,7 @@ function openShop(){const pet=shopTab===3,b=openPop('shop',pet?'멍냥펫샵':'�
   const item=(arr,own,key,i,t)=>{const o=arr[i],has=own.includes(i),on=look[key]===i;return row(L,o.n,t,on?'사용 중':has?'쓰기':o.c.toLocaleString()+'냥',on||(!has&&bag.coin<o.c)?'off':has?'':'pk',()=>{if(on)return;if(!has){if(bag.coin<o.c){toast('냥이 모자라요. 몬스터를 더 때려요');Sfx.no();return}bag.coin-=o.c;own.push(i);Sfx.coin()}look[key]=i;store.set('look',look);saveBag();me.av.set(look);Net.hello(false);hud();if(key==='pt'&&i)setTimeout(()=>petSay('buy',true),500);const y=$('#pop section').scrollTop;openShop();$('#pop section').scrollTop=y})};
   const t=h('div','seas three');['무기','모자','날개'].forEach((n,i)=>{const x=h('button',i===shopTab?'on':'',n);x.onclick=()=>{shopTab=i;openShop();$('#pop section').scrollTop=0};t.append(x)});if(!pet)b.append(t);
   const by=a=>a.map((o,i)=>i).sort((x,y)=>a[x].c-a[y].c);
-  if(!shopTab)by(WEAPONS).forEach(i=>item(WEAPONS,bag.w,'w',i,`${WEAPONS[i].t} · 힘 ${WEAPONS[i].d.toLocaleString()}`));else if(pet)by(PETS).forEach(i=>{const r=item(PETS,bag.p,'pt',i,PETS[i].t);r.classList.add('pr');r.prepend(petThumb(i))});else if(shopTab===2)by(WINGS).forEach(i=>item(WINGS,bag.g,'wg',i,i?`이동 속도 +${WINGS[i].a}%`:'이동 속도 그대로'));else by(HATS).forEach(i=>item(HATS,bag.h,'hat',i,i?`공격 속도 +${HATS[i].a}%`:'공격 속도 그대로'));b.append(L)}
+  if(!shopTab)by(WEAPONS).forEach(i=>item(WEAPONS,bag.w,'w',i,`${WEAPONS[i].t} · 힘 ${WEAPONS[i].d.toLocaleString()}`));else if(pet)by(PETS).forEach(i=>{const r=item(PETS,bag.p,'pt',i,i?`${PETS[i].t} · 냥·경험치 +${PETS[i].a}%`:PETS[i].t);r.classList.add('pr');r.prepend(petThumb(i))});else if(shopTab===2)by(WINGS).forEach(i=>item(WINGS,bag.g,'wg',i,i?`이동 속도 +${WINGS[i].a}%`:'이동 속도 그대로'));else by(HATS).forEach(i=>item(HATS,bag.h,'hat',i,i?`공격 속도 +${HATS[i].a}%`:'공격 속도 그대로'));b.append(L)}
 function openEmo(){const b=openPop('emo','감정 표현'),g=h('div','emo');EMO.forEach((e,i)=>{const x=h('button','',e[0]);x.append(h('small','',e[1]));x.onclick=()=>emote(i);g.append(x)});b.append(g)}
 function openMap(){const b=openPop('map','어디로 갈까요?'),sc=h('div','mscroll'),m=h('div');m.id='mapbox';const c=h('canvas');c.width=WW*3;c.height=WH*3;drawMap(c.getContext('2d'),3);m.append(c);const pos=(e,x,z)=>{e.style.left=clamp((x-WX)/WW*100,4,96)+'%';e.style.top=(z-WZ)/WH*100+'%'};
   for(const p of PLACES){const x=h('button','',p.n);pos(x,p.lx??p.cx??p.x,p.lz??p.cz??p.z);x.onclick=()=>{tp(p.x+rnd(-1,1),p.z+rnd(-.5,.5));closePop();toast(p.n+'에 왔어요')};m.append(x)}
@@ -1718,7 +1721,11 @@ if(window.visualViewport)for(const t of ['resize','scroll'])visualViewport.addEv
 addEventListener('focusout',()=>setTimeout(unzoom,250));addEventListener('pageshow',()=>setTimeout(unzoom,300));setTimeout(unzoom,800);
 document.addEventListener('dblclick',e=>e.preventDefault());
 function jump(){if(me.y<=.01&&me.down<=0){me.vy=8.200;me.y=.02;Sfx.jump()}}
-let hold=null;$('#hit').addEventListener('pointerdown',e=>{e.preventDefault();attack();clearInterval(hold);hold=setInterval(attack,20)});for(const t of ['pointerup','pointercancel','pointerleave'])$('#hit').addEventListener(t,()=>clearInterval(hold));
+/* 때리기: 손가락이 실제로 떨어질 때까지 계속. 아이폰이 밀기나 길게 누르기로 오해해 누름을 끊지 않게 touchstart에서 막음 */
+let hold=null;const hitB=$('#hit'),holdOff=()=>{clearInterval(hold);hold=null;hitB.classList.remove('dn')},holdOn=()=>{Sfx.ctx();attack();clearInterval(hold);hold=setInterval(attack,20);hitB.classList.add('dn')};
+hitB.addEventListener('touchstart',e=>{e.preventDefault();holdOn()},{passive:false});hitB.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});for(const t of ['touchend','touchcancel'])hitB.addEventListener(t,e=>{e.preventDefault();if(!e.targetTouches.length)holdOff()},{passive:false});
+hitB.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;e.preventDefault();try{hitB.setPointerCapture(e.pointerId)}catch(x){}holdOn()});for(const t of ['pointerup','pointercancel'])hitB.addEventListener(t,e=>{if(e.pointerType!=='touch')holdOff()});
+hitB.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('visibilitychange',()=>{if(document.hidden)holdOff()});
 $('#jump').addEventListener('pointerdown',jump);$('#pot').addEventListener('pointerdown',e=>{e.preventDefault();if(bag.pot)eat()});$('#pot').onclick=()=>{if(!bag.pot&&performance.now()-eatT>600)eat()};$('#use').onclick=()=>spot&&spot.f();
 $('#bPlay').onclick=openPlay;$('#bEmo').onclick=openEmo;$('#bChat').onclick=()=>chat(true);$('#mini').onclick=openMap;$('#room').onclick=openRoom;$('#codeT').onclick=async()=>{try{await navigator.clipboard.writeText(Net.code);toast('방 코드를 복사했어요')}catch(e){openRoom()}};$('#popX').onclick=closePop;$('#pop').onclick=e=>{if(e.target===$('#pop'))closePop()};
 function chat(on){$('#chatbar').hidden=!on;const i=$('#chatIn');if(on){i.focus({preventScroll:true});window.scrollTo(0,0)}else{i.blur();window.scrollTo(0,0)}}
@@ -1749,7 +1756,7 @@ $('#goCode').onclick=()=>{const c=$('#code').value.toUpperCase().replace(/[^A-Z]
 let exitT;const exitOff=()=>{clearTimeout(exitT);$('#bExit').className='glass';$('#bExit').textContent='나가기'};
 $('#bExit').onclick=()=>{if(!$('#bExit').classList.contains('sure')){$('#bExit').classList.add('sure');$('#bExit').textContent='한 번 더 누르면 나가요';exitT=setTimeout(exitOff,3000);return}exitOff();leave()};
 function leave(){
-  const code=Net.code;playing=false;clearInterval(hold);closePop();chat(false);Net.stop();micUI();
+  const code=Net.code;playing=false;holdOff();closePop();chat(false);Net.stop();micUI();
   propReset();logT.clear();for(const o of [...mons.values()])delMon(o);respawn=[];for(const B of BOSS)B.t=B.t0;bossSaw.clear();game=null;onGame();spot=null;$('#use').hidden=true;
   petOff(me);scene.remove(me.av.g);me.tag.d.remove();Object.assign(me,{hp:100,down:0,safe:0,fast:0,kx:0,kz:0,vy:0,y:0});combo=0;clearFx();setItems(null);stick.id=null;stick.x=stick.y=0;look2=null;$('#log').replaceChildren();
   $('#hud').hidden=true;$('#menu').hidden=false;menuAv.set(look);scene.add(menuAv.g);drawOpts();
@@ -1965,7 +1972,7 @@ function roll(){
 let hitTxt='';
 function zomTick(dt){
   zSafe-=dt;me.rollCd-=dt;if(me.roll>0){me.roll-=dt;me.x+=Math.sin(me.r)*16*dt;me.z+=Math.cos(me.r)*16*dt;collide(me,.45)}zaTick(dt);
-  const on=zomIn()&&zHeart>0,t=on?(me.rollCd>0?String(Math.ceil(me.rollCd)):'구르기'):'때리기';if(t!==hitTxt){hitTxt=t;$('#hit').textContent=t;$('#hit').className='jua'+(on?me.rollCd>0?' roll wait':' roll':'')}
+  const on=zomIn()&&zHeart>0,t=on?(me.rollCd>0?String(Math.ceil(me.rollCd)):'구르기'):'때리기';if(t!==hitTxt){hitTxt=t;$('#hit').textContent=t;$('#hit').className='jua'+(on?me.rollCd>0?' roll wait':' roll':'')+(hold?' dn':'')}
 }
 function zomCheck(){ // 시작할 때 하트 채우기, 끝났을 때 기록
   if(!game||game.k!=='zom'||!inG()||game.ph==='ready'||game.ph==='join'){zMine=false;zHeart=ZHEART;zSafe=0;zCount=0;me.rollCd=0;return}

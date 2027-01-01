@@ -1693,7 +1693,7 @@ function onGame(){
   if(g.ph==='join'){el('q jua',`${nameOf(g.by)} 님이 ${GN[g.k]}를 시작했어요`);el('t','');if(!inG()){const r=el('row','');const x=document.createElement('button');x.className='mid pk jua';x.textContent='같이 하기';x.onclick=()=>{Net.lead?(game.who.push(Net.id),pushGame()):Net.send({t:'gj'},{to:Net.leader()});x.textContent='들어가는 중';x.className='mid off'};x.style.pointerEvents='auto';r.append(x)}}
   else if(g.ph==='ask'){el('q jua',QZ[g.q][0]);el('t','')}
   else if(g.ph==='ans'){el('q jua',`정답은 ${QZ[g.q][1]?'O':'X'}`);el('t','')}
-  else if(g.ph==='ready'){el('q jua','준비…');el('t',g.k==='zom'?'빨간 바닥이 보이면 비켜요! 때리기 버튼이 구르기로 바뀌고, 코앞에서 피하면 1초를 더 받아요. 하트는 3개':g.k==='race'?'화살표 방향으로 한 바퀴! 바나나와 껌은 피하거나 점프, 빙글빙글 도는 건 먹어요':'술래가 제일 적었던 사람이 이겨요. 술래는 10% 빨라요')}
+  else if(g.ph==='ready'){el('q jua','준비…');el('t',g.k==='zom'?'빨간 바닥이 보이면 비켜요! 때리기 버튼이 구르기로 바뀌고, 코앞에서 피하면 1초를 더 받아요. 하트는 3개':g.k==='race'?'화살표 방향으로 한 바퀴! 바나나와 껌은 피하거나 점프, 빙글빙글 도는 건 먹어요':'술래가 제일 적었던 사람이 이겨요. 술래는 두 배 빨라요')}
   else if(g.ph==='run'){el('q jua',g.k==='tag'?`술래: ${nameOf(g.it)}`:g.k==='zom'?(g.sc[Net.id]?'잡혔어요. 친구를 응원해요':'좀비를 피해요!'):'달려요!');el('t','')}
   else if(g.ph==='end'){el('q jua',GN[g.k]+' 결과');const r=el('rank','');rank().forEach(([id,s],i)=>{for(const t of [i+1+'위',nameOf(id),g.k==='ox'?s+'문제':s?s.toFixed(g.k==='race'?2:g.k==='zom'?1:0)+'초':g.k==='race'?'못 들어옴':'0초']){const e=document.createElement('span');e.textContent=t;r.append(e)}})}
   drawGame();
@@ -1723,7 +1723,7 @@ function openRoom(){
   for(const p of Net.peers.values()){const ok=p.dc&&p.dc.readyState==='open';row(L,p.name,(ok?'음성 연결됨':'채팅만 연결됨 (음성은 시도 중)')+(p.rec[1]?` · 10초 ${tenText(p.rec[1])}`:'')+(p.rec[0]?` · 한 바퀴 ${(p.rec[0]/1000).toFixed(2)}초`:'')+(p.rec[2]?` · 좀비 ${p.rec[2].toFixed(1)}초`:''),'만나러','',()=>{tp(p.tx+1.200,p.tz+1.200);closePop()})}b.append(L);const bk=h('button','mid jua','백업 코드');bk.style.cssText='width:100%;margin-top:12px';bk.onclick=openBackup;b.append(bk);
 }
 function openPlay(){const b=openPop('play','놀거리'),L=h('div','list');
-  row(L,'OX 퀴즈','민주광장에서 정답 쪽으로 뛰기. 혼자도 가능','시작','pk',()=>askGame('ox'));row(L,'술래잡기','75초 동안 술래를 가장 짧게 한 사람이 1등. 술래는 10% 빨라요','시작','pk',()=>askGame('tag'));row(L,'운동장 한 바퀴','부스터를 먹고 바나나를 피하는 달리기. 혼자도 가능','시작','pk',()=>askGame('race'));row(L,'좀비 피하기','돌진하고 뛰어드는 좀비를 구르기로 피하기. 혼자도 가능','시작','pk',()=>askGame('zom'));row(L,'10초 맞추기','딱 10초에 멈추기. 가장 가까운 기록이 친구들에게 보여요','하기','pk',openTen);row(L,'척척문방구','때려서 번 냥으로 무기, 모자, 날개 사기','가기','',()=>{tp(162,-41);if(shopTab===3)shopTab=0;openShop()});row(L,'멍냥펫샵','졸졸 따라다니며 말도 하는 애완동물 데려오기','가기','',()=>{tp(162,36);openPets()});row(L,'추억분식','떡볶이를 사 두면 싸우면서 먹을 수 있어요','가기','',()=>{tp(162,-52);openFood()});row(L,'몬스터 잡으러','잔디공터와 대운동장에 많아요','가기','',()=>{tp(-57,50);closePop()});b.append(L);}
+  row(L,'OX 퀴즈','민주광장에서 정답 쪽으로 뛰기. 혼자도 가능','시작','pk',()=>askGame('ox'));row(L,'술래잡기','75초 동안 술래를 가장 짧게 한 사람이 1등. 술래는 두 배 빨라요','시작','pk',()=>askGame('tag'));row(L,'운동장 한 바퀴','부스터를 먹고 바나나를 피하는 달리기. 혼자도 가능','시작','pk',()=>askGame('race'));row(L,'좀비 피하기','돌진하고 뛰어드는 좀비를 구르기로 피하기. 혼자도 가능','시작','pk',()=>askGame('zom'));row(L,'10초 맞추기','딱 10초에 멈추기. 가장 가까운 기록이 친구들에게 보여요','하기','pk',openTen);row(L,'척척문방구','때려서 번 냥으로 무기, 모자, 날개 사기','가기','',()=>{tp(162,-41);if(shopTab===3)shopTab=0;openShop()});row(L,'멍냥펫샵','졸졸 따라다니며 말도 하는 애완동물 데려오기','가기','',()=>{tp(162,36);openPets()});row(L,'추억분식','떡볶이를 사 두면 싸우면서 먹을 수 있어요','가기','',()=>{tp(162,-52);openFood()});row(L,'몬스터 잡으러','잔디공터와 대운동장에 많아요','가기','',()=>{tp(-57,50);closePop()});b.append(L);}
 /* 떡볶이: 미리 사 두고 싸우면서 먹는 회복약 */
 const FOOD=10,FOODMAX=99;let eatT=0;bag.pot=clamp(bag.pot|0,0,FOODMAX);
 function potUI(){$('#potN').textContent=bag.pot;$('#pot').classList.toggle('none',!bag.pot)}
@@ -1839,7 +1839,7 @@ function meTick(dt){
   me.cd-=dt;me.safe-=dt;me.fast-=dt;let ix=stick.x+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),iy=stick.y+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);let l=Math.hypot(ix,iy);if(l>1){ix/=l;iy/=l;l=1}
   if(me.down>0){me.down-=dt;l=ix=iy=0;if(me.down<=0){me.hp=100;me.safe=3;hud();toast('다시 일어났다!')}}
   if(game&&game.k==='race'&&game.ph==='ready'&&inG())l=ix=iy=0;
-  let sp=0;if(me.roll>0)sp=8;else if(fx.slip>0){sp=5.500*Math.min(1,fx.slip);me.x+=Math.sin(fx.dir)*sp*dt;me.z+=Math.cos(fx.dir)*sp*dt}else if(l>.12){const c=Math.cos(yaw),s=Math.sin(yaw),vx=ix*c+iy*s,vz=-ix*s+iy*c;sp=l*mySpeed();me.x+=vx*sp*dt;me.z+=vz*sp*dt;if(me.av.atk<=0)me.r=angLerp(me.r,Math.atan2(vx,vz),1-Math.exp(-dt*13));if(!look2)yaw-=ix*dt*.95}
+  let sp=0;if(me.roll>0)sp=8;else if(fx.slip>0){sp=5.500*Math.min(1,fx.slip);me.x+=Math.sin(fx.dir)*sp*dt;me.z+=Math.cos(fx.dir)*sp*dt}else if(l>.12){const c=Math.cos(yaw),s=Math.sin(yaw),vx=ix*c+iy*s,vz=-ix*s+iy*c;sp=l*mySpeed();const n=Math.ceil(sp*dt/.2);/* 빠를 때 얇은 벽을 뚫지 않게 나눠서 이동 */for(let i=0;i<n;i++){me.x+=vx*sp*dt/n;me.z+=vz*sp*dt/n;if(n>1)collide(me,.45)}if(me.av.atk<=0)me.r=angLerp(me.r,Math.atan2(vx,vz),1-Math.exp(-dt*13));if(!look2)yaw-=ix*dt*.95}
   const f=Math.exp(-dt*6);me.x+=me.kx*dt;me.z+=me.kz*dt;me.kx*=f;me.kz*=f;if(me.y>0||me.vy>0){me.vy-=22*dt;me.y+=me.vy*dt;if(me.y<=0){me.y=0;me.vy=0}}
   for(const o of mons.values())if(isB(o.ty)){const dx=me.x-o.g.position.x,dz=me.z-o.g.position.z,d=Math.hypot(dx,dz)||.01;if(d<2.700){me.x+=dx/d*(2.700-d);me.z+=dz/d*(2.700-d)}}
   collide(me,.45);if(me.hp<100&&me.safe<-5&&me.down<=0){const o=me.hp;me.hp=Math.min(100,me.hp+dt*6);if((o|0)!==(me.hp|0))hud()}
@@ -1965,7 +1965,7 @@ function clearFx(){fx.slip=fx.boost=fx.rocket=fx.slow=fx.shield=0}
 const BASE=7.800;
 function mySpeed(){
   const g=game,run=g&&g.ph==='run'&&g.k!=='ox'&&inG();if(!run)return(me.fast>0?9.800:BASE)*(1+(WINGS[look.wg].a||0)/100); // 게임 중에는 떡볶이·날개 효과 없이 공평하게
-  let v=BASE;if(g.k==='tag'&&g.it===Net.id)v*=1.100;if(g.k==='race'){if(fx.boost>0)v*=1.200;if(fx.rocket>0)v*=1.500;if(fx.slow>0)v*=.6}return v;
+  let v=BASE;if(g.k==='tag'&&g.it===Net.id)v*=2;if(g.k==='race'){if(fx.boost>0)v*=1.200;if(fx.rocket>0)v*=1.500;if(fx.slow>0)v*=.6}return v;
 }
 const busy=()=>!!game&&game.ph==='run'&&game.k!=='ox'&&inG();
 

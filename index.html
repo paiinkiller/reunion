@@ -1020,6 +1020,8 @@ const RELAYS=window.RU_RELAYS||['wss://broker.emqx.io:8084/mqtt','wss://broker.h
 const ICE=window.RU_ICE||{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ',MAXP=8;
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint32Array(6)),n=>ABC[n%ABC.length]).join('');
+/* 음성 설정을 상대에게 보내는 글에 덧붙임: 조용하면 거의 안 보내고(usedtx), 말소리에 충분한 만큼만 씀 */
+const opus=sdp=>{const m=/a=rtpmap:(\d+) opus\/48000/i.exec(sdp);return m?sdp.replace(new RegExp('(a=fmtp:'+m[1]+' [^\\r\\n]*)'),(l)=>/usedtx/.test(l)?l:l+';usedtx=1;maxaveragebitrate=28000'):sdp};
 const Net={
   id:Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>b.toString(16).padStart(2,'0')).join(''),
   code:'',seq:1,peers:new Map(),clients:[],key:null,topic:'',on:{},joined:0,settled:false,mic:null,
@@ -1032,9 +1034,9 @@ const Net={
     if(typeof mqtt==='undefined'){this.on.state&&this.on.state();return}
     for(const u of RELAYS){
       try{
-        const c=mqtt.connect(u,{clientId:'er_'+this.id+Math.random().toString(16).slice(2,6),clean:true,keepalive:25,reconnectPeriod:3000,connectTimeout:9000});
-        c.on('connect',()=>{c.subscribe(this.topic,()=>{this.hello(true)});this.on.state()});c.on('close',()=>this.on.state());c.on('error',()=>{});
-        c.on('message',(t,b)=>this.fromBus(b));this.clients.push(c);
+        const c=mqtt.connect(u,{clientId:'er_'+this.id+Math.random().toString(16).slice(2,6),clean:true,keepalive:25,reconnectPeriod:2000,connectTimeout:9000});
+        c.on('connect',()=>{c.rx=performance.now();c.subscribe(this.topic,()=>{this.hello(true);if(this.moved){this.moved=false;this.redial()}});this.on.state()});c.on('close',()=>this.on.state());c.on('error',()=>{});
+        c.on('message',(t,b)=>{c.rx=performance.now();c.bad=0;this.fromBus(b)});this.clients.push(c);
       }catch(e){}
     }
     clearInterval(this.bT);this.bT=setInterval(()=>this.beat(),2000);
@@ -1043,7 +1045,7 @@ const Net={
   stop(){
     this.send({t:'bye'},{bus:true});for(const p of this.peers.values())if(p.dc&&p.dc.readyState==='open')try{p.dc.send(JSON.stringify({t:'bye',f:this.id,s:this.seq++}))}catch(e){}
     this.code='';clearInterval(this.bT);clearTimeout(this.sT);const cs=this.clients;this.clients=[];cs.forEach(c=>setTimeout(()=>c.end(true),500));
-    if(this.mic){this.mic.onended=null;this.mic.stop();this.mic=null}
+    this.micStop();
     for(const p of [...this.peers.values()]){this.peers.delete(p.id);this.on.leave(p);setTimeout(()=>this.close(p),500)}
   },
   get online(){return this.clients.some(c=>c.connected)},
@@ -1061,10 +1063,17 @@ const Net={
     o.f=this.id;o.s=this.seq++;if(opt.to)o.to=opt.to;
     if(opt.bus){this.bus(o);return}
     const s=JSON.stringify(o);let need=false;
-    for(const p of this.peers.values()){if(opt.to&&p.id!==opt.to)continue;if(p.dc&&p.dc.readyState==='open'){try{p.dc.send(s)}catch(e){need=true}}else need=true}
+    for(const p of this.peers.values()){if(opt.to&&p.id!==opt.to)continue;if(p.dc&&p.dc.readyState==='open'){try{p.dc.send(s);if(!this.live(p))need=true}catch(e){need=true}}else need=true}
     if(need&&!opt.fast)this.bus(o);
   },
-  relayNeeded(){for(const p of this.peers.values())if(!p.dc||p.dc.readyState!=='open')return true;return false},
+  /* 직접 연결이 살아 있나: 열려 있다고 나와도 4초 넘게 아무것도 안 오면 끊긴 것으로 봄 (다들 적어도 1초에 한 번은 보냄) */
+  live(p){return!!p.dc&&p.dc.readyState==='open'&&(p.away||performance.now()-(p.dl||0)<4000)},
+  fresh(){const n=performance.now();for(const p of this.peers.values())p.dl=n;for(const c of this.clients)c.rx=n},
+  relayNeeded(){for(const p of this.peers.values())if(!this.live(p))return true;return false},
+  /* 와이파이↔LTE처럼 망이 바뀌면 중계를 바로 다시 잇고, 이어지는 대로 친구들과 직접 연결도 다시 함 */
+  moveNet(){if(!this.code)return;clearTimeout(this.nT);this.nT=setTimeout(()=>{if(!this.code)return;this.moved=true;for(const c of this.clients)this.kick(c)},600)},
+  kick(c){try{if(c.connected&&c.stream)c.stream.destroy();else if(!c.reconnecting)c.reconnect()}catch(e){}},
+  redial(){for(const p of this.peers.values()){p.tries=0;if(this.id<p.id)this.dial(p);else this.send({t:'re'},{to:p.id,bus:true})}},
   recv(o,direct){
     if(!this.code||!o||typeof o.f!=='string'||o.f.length>12||o.f===this.id||(o.to&&o.to!==this.id))return;
     let p=this.peers.get(o.f);
@@ -1076,20 +1085,25 @@ const Net={
       if(this.id<p.id)this.dial(p);
     }
     if(p.seen.has(o.s))return;p.seen.add(o.s);if(p.seen.size>600){let n=300;for(const k of p.seen){p.seen.delete(k);if(!--n)break}}
-    p.last=performance.now();
+    p.last=performance.now();if(direct)p.dl=p.last;
     if(o.t==='hi'){
-      p.away=!!o.aw;p.j=+o.j||0;if(!this.settled&&this.joined<=p.j)this.joined=p.j+1;
+      if(p.away&&!o.aw)p.dl=p.last;p.away=!!o.aw;p.j=+o.j||0;if(!this.settled&&this.joined<=p.j)this.joined=p.j+1;
       this.on.prof(p,o);if(o.ask)this.hello(false);return;
     }
+    if(o.t==='re'){p.tries=0;if(this.id<p.id&&p.last-(p.dialed||0)>3000)this.dial(p);return}
     if(o.t==='sg'){this.signal(p,o.d);return}
     if(o.t==='p'){if(o.s<p.lastP)return;p.lastP=o.s}
     this.on.msg(p,o);
   },
   beat(){
-    this.hello(false);const n=performance.now();
+    const n=performance.now();if(n-(this.beatT||n)>4500)this.fresh();this.beatT=n;this.hello(false); // 폰이 잠깐 멈췄다 깬 것은 끊긴 게 아님
+    // 내가 보낸 것도 중계에서 되돌아옴. 한참 안 오면 죽은 연결이니 다시 이음
+    if(!document.hidden)for(const c of this.clients)if(c.connected&&n-(c.rx||n)>9000*2**Math.min(3,c.bad||0)){c.bad=(c.bad||0)+1;c.rx=n;this.kick(c)}
     for(const p of this.peers.values()){
       if(n-p.last>13000){this.drop(p);continue}
-      if(this.id<p.id&&(!p.pc||['failed','closed'].includes(p.pc.connectionState)||(p.dc?.readyState!=='open'&&n-p.dialed>14000)))this.dial(p);
+      if(this.id>p.id)continue;const w=n-(p.dialed||0),open=p.dc&&p.dc.readyState==='open';
+      // 직접 연결이 막힌 망이면 점점 드물게 다시 시도 (배터리)
+      if(!p.pc||(open?!this.live(p)&&w>8000:['failed','closed'].includes(p.pc.connectionState)&&(p.tries||0)<3||w>Math.min(120000,14000*2**Math.max(0,(p.tries||0)-2))))this.dial(p);
     }
   },
   drop(p){this.close(p);this.peers.delete(p.id);this.on.leave(p)},
@@ -1112,11 +1126,12 @@ const Net={
     pc.onconnectionstatechange=()=>this.on.state();
     return pc;
   },
-  chan(p,dc){p.dc=dc;dc.onopen=()=>{this.on.state()};dc.onclose=()=>this.on.state();dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<20000){try{const o=JSON.parse(e.data);if(o.f===p.id)this.recv(o,true)}catch(x){}}}},
+  chan(p,dc){p.dc=dc;dc.onopen=()=>{p.tries=0;p.dl=performance.now();this.on.state()};dc.onclose=()=>this.on.state();dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<20000){try{const o=JSON.parse(e.data);if(o.f===p.id)this.recv(o,true)}catch(x){}}}},
   async dial(p){
+    p.tries=(p.tries||0)+1;
     const g=Math.random().toString(36).slice(2,8),pc=this.mk(p,g);if(!pc)return;
     try{this.chan(p,pc.createDataChannel('d'));p.snd=pc.addTransceiver('audio',{direction:'sendrecv'}).sender;if(this.mic)p.snd.replaceTrack(this.mic);
-      await pc.setLocalDescription(await pc.createOffer());this.send({t:'sg',d:{g,o:pc.localDescription.sdp}},{to:p.id,bus:true})}catch(e){}
+      await pc.setLocalDescription(await pc.createOffer());this.send({t:'sg',d:{g,o:opus(pc.localDescription.sdp)}},{to:p.id,bus:true})}catch(e){}
   },
   async signal(p,d){
     if(!d||typeof d!=='object')return;
@@ -1125,7 +1140,7 @@ const Net={
         const pc=this.mk(p,d.g);if(!pc)return;pc.ondatachannel=e=>this.chan(p,e.channel);
         await pc.setRemoteDescription({type:'offer',sdp:d.o});const tr=pc.getTransceivers()[0];
         if(tr){tr.direction='sendrecv';p.snd=tr.sender;if(this.mic)p.snd.replaceTrack(this.mic)}
-        await pc.setLocalDescription(await pc.createAnswer());this.send({t:'sg',d:{g:d.g,a:pc.localDescription.sdp}},{to:p.id,bus:true});this.flush(p);
+        await pc.setLocalDescription(await pc.createAnswer());this.send({t:'sg',d:{g:d.g,a:opus(pc.localDescription.sdp)}},{to:p.id,bus:true});this.flush(p);
       }else if(d.a){if(p.pc&&d.g===p.g&&p.pc.signalingState==='have-local-offer'){await p.pc.setRemoteDescription({type:'answer',sdp:d.a});this.flush(p)}}
       else if(d.c){
         if(!p.pc||d.g!==p.g){(p.early=p.early||[]).push(d);if(p.early.length>40)p.early.shift();return}
@@ -1134,18 +1149,24 @@ const Net={
     }catch(e){}
   },
   flush(p){for(const c of p.q.splice(0))p.pc.addIceCandidate(c).catch(()=>{});for(const d of (p.early||[]).splice(0))if(d.g===p.g)p.pc.addIceCandidate(d.c).catch(()=>{})},
+  /* 끄면 바로 안 들리고, 20초 뒤에는 마이크 장치까지 완전히 끔 (금방 다시 켤 때는 기다리지 않게) */
   async setMic(on){
+    clearTimeout(this.micT);
     if(on&&!this.mic){
-      const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-      this.mic=s.getAudioTracks()[0];this.mic.onended=()=>{this.mic=null;this.on.micEnd()};this.meter(s);
-      for(const p of this.peers.values())if(p.snd)p.snd.replaceTrack(this.mic).catch(()=>{});
+      const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}),t=s.getAudioTracks()[0];
+      if(!this.code){t.stop();return}
+      this.mic=t;t.onended=()=>{this.micStop();this.on.micEnd()};this.meter(s);
+      for(const p of this.peers.values())if(p.snd)p.snd.replaceTrack(t).catch(()=>{});
     }
-    if(this.mic)this.mic.enabled=on;
+    if(this.mic){this.mic.enabled=on;if(!on)this.micT=setTimeout(()=>this.micStop(),window.RU_MIC||20000)}
   },
-  meter(s){try{const a=Sfx.ctx(),n=a.createAnalyser();n.fftSize=512;a.createMediaStreamSource(s).connect(n);const b=new Uint8Array(512);this.level=()=>{if(!this.mic||!this.mic.enabled)return 0;n.getByteTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v-128));return m/128}}catch(e){}},
+  micStop(){clearTimeout(this.micT);const m=this.mic;if(!m)return;this.mic=null;m.onended=null;m.stop();if(this.unmeter)this.unmeter();this.unmeter=null;for(const p of this.peers.values())if(p.snd)p.snd.replaceTrack(null).catch(()=>{})},
+  meter(s){try{const a=Sfx.ctx(),n=a.createAnalyser(),q=a.createMediaStreamSource(s);n.fftSize=512;q.connect(n);const b=new Uint8Array(512);this.unmeter=()=>{q.disconnect();this.level=()=>0};this.level=()=>{if(!this.mic||!this.mic.enabled)return 0;n.getByteTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v-128));return m/128}}catch(e){}},
   level(){return 0}
 };
 addEventListener('pointerdown',()=>{for(const p of Net.peers.values())if(p.au&&p.au.paused)p.au.play().catch(()=>{})},true);
+addEventListener('online',()=>Net.moveNet());document.addEventListener('visibilitychange',()=>{if(!document.hidden)Net.fresh()});
+if(navigator.connection&&navigator.connection.addEventListener){let t=navigator.connection.type;navigator.connection.addEventListener('change',()=>{const k=navigator.connection.type;if(k!==t&&k!=='none')Net.moveNet();t=k})}
 addEventListener('pagehide',()=>{if(Net.code)Net.send({t:'bye'},{})});
 
 /* ============ 소리 ============ */
@@ -1892,10 +1913,17 @@ function step(dt){
   if(playing){itemTick(dt,performance.now()/1000);meTick(dt);if(Net.lead)leadTick(dt);monsTick(dt,performance.now()/1000);zomTick(dt);petTick(dt);propTick(dt);foeTick();gameTick(dt);raceTick();netTick(dt)}
   camTick(dt);fxTick(dt);if(playing){tagTick(me,dt,myName,talkT>0);if((uiT-=dt)<0){uiT=.05;miniTick();spotTick()}}
 }
+/* 배터리 아끼기: 평소 1초에 30번, 뛰는 미니게임 중에는 60번, 30초 동안 안 만지면 10번 그림 */
+let acted=performance.now();for(const t of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel'])addEventListener(t,()=>{acted=performance.now()},{capture:true,passive:true});
+function fpsNow(){if(game&&game.ph!=='end'&&game.k!=='ox'&&inG())return 60;return performance.now()-acted>30000&&!game&&!hold&&stick.id===null&&me.hp>=100&&me.down<=0?10:30}
+renderer.shadowMap.autoUpdate=false;let shF=0;
 function loop(n){
-  requestAnimationFrame(loop);const raw=(n-last)/1000;last=n;if(raw>2.500&&playing&&Net.key)Net.yield();const dt=clamp(raw,.001,.05);step(dt);renderer.render(scene,camera);
+  requestAnimationFrame(loop);const F=fpsNow();if(n-last<1000/F-4)return;
+  const raw=(n-last)/1000;last=n;if(raw>2.500&&playing&&Net.key)Net.yield();
+  let t=clamp(raw,.001,.2);do{const d=Math.min(t,.05);step(d);t-=d}while(t>.001); // 드물게 그려도 몬스터와 게임 시간은 제 속도로
+  if(!(shF++&1))renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
   // 느린 휴대폰이면 화면 선명도를 조금 낮춰 부드럽게
-  frames++;if(raw>.03&&raw<.3)slow++;if(frames>=120){if(slow>70&&pixel<=1&&!window.RU_TEST&&sun.castShadow){grassM.visible=false;sun.castShadow=false}else if(slow>70&&pixel>1&&!window.RU_TEST){pixel=Math.max(1,pixel-.35);renderer.setPixelRatio(pixel);size()}frames=slow=0}
+  if(F===10)return;frames++;if(raw>(F===60?.036:.046)&&raw<.3)slow++;if(frames>=120){if(slow>70&&pixel<=1&&!window.RU_TEST&&sun.castShadow){grassM.visible=false;sun.castShadow=false}else if(slow>70&&pixel>1&&!window.RU_TEST){pixel=Math.max(1,pixel-.35);renderer.setPixelRatio(pixel);size()}frames=slow=0}
 }
 requestAnimationFrame(loop);
 

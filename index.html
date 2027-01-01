@@ -157,8 +157,8 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha256-FwxnifQyF8lrMXD0tC+v4TXef3zUhJekIY+XV+4dSfo=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js" integrity="sha256-de3H+b5qhtXtbm3LdgN99oKyifpdss0tknphYI+VtUY=" crossorigin="anonymous"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -1022,15 +1022,36 @@ const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ',MAXP=8;
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint32Array(6)),n=>ABC[n%ABC.length]).join('');
 /* 음성 설정을 상대에게 보내는 글에 덧붙임: 조용하면 거의 안 보내고(usedtx), 말소리에 충분한 만큼만 씀 */
 const opus=sdp=>{const m=/a=rtpmap:(\d+) opus\/48000/i.exec(sdp);return m?sdp.replace(new RegExp('(a=fmtp:'+m[1]+' [^\\r\\n]*)'),(l)=>/usedtx/.test(l)?l:l+';usedtx=1;maxaveragebitrate=28000'):sdp};
+const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
+/* ============ 음성 비밀번호 ============
+   비밀번호는 이 파일 어디에도 없고 친구에게 보내지도 않음. 비밀번호로 만든 열쇠로 지금 이 연결의 지문에 도장을 찍어 주고받아,
+   같은 비밀번호를 아는 사람끼리만 마이크 소리를 보냄. 폰에는 비밀번호가 아니라 열쇠만 저장 */
+const fp=d=>{const m=/a=fingerprint:(\S+ \S+)/i.exec(d&&d.sdp||'');return m?m[1].toLowerCase():''};
+const Voice={
+  key:null,
+  async make(pw){const E=new TextEncoder(),k=await crypto.subtle.importKey('raw',E.encode(pw.normalize('NFC')),'PBKDF2',false,['deriveBits']);return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:E.encode('erica-voice-1'),iterations:600000,hash:'SHA-256'},k,256)))},
+  load(x){return crypto.subtle.importKey('raw',Uint8Array.from(x.match(/../g),v=>parseInt(v,16)),{name:'HMAC',hash:'SHA-256'},false,['sign'])},
+  async mac(key,from,to){return hex(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('voice|'+from+'|'+to))))},
+  async good(key,p){const pc=p.pc,a=pc&&fp(pc.remoteDescription),b=pc&&fp(pc.localDescription);return!!(key&&p.va&&a&&b&&await this.mac(key,a,b)===p.va&&p.pc===pc)},
+  /* 저장된 열쇠 불러오기 */
+  async init(){const x=store.get('vk','');if(!this.key&&/^[0-9a-f]{64}$/.test(x)&&crypto.subtle)try{this.key=await this.load(x);for(const p of Net.peers.values()){this.hand(p);this.check(p)}}catch(e){}},
+  async hand(p){const pc=p.pc,a=pc&&fp(pc.localDescription),b=pc&&fp(pc.remoteDescription);if(!this.key||!a||!b)return;const h=await this.mac(this.key,a,b);if(p.pc===pc&&p.dc&&p.dc.readyState==='open')try{p.dc.send(JSON.stringify({t:'va',h,f:Net.id,to:p.id,s:Net.seq++}))}catch(e){}},
+  async check(p){const pc=p.pc,ok=await this.good(this.key,p);if(p.pc!==pc)return;p.vok=ok;if(p.snd)p.snd.replaceTrack(ok?Net.mic:null).catch(()=>{});if(p.au)p.au.muted=!ok;Net.on.state()},
+  /* 새 비밀번호: 이미 확인된 친구들과 하나도 안 맞으면 false */
+  async set(pw){const x=await this.make(pw),k=await this.load(x),w=[...Net.peers.values()].filter(p=>p.va&&p.dc&&p.dc.readyState==='open');if(w.length){let any=false;for(const p of w)if(await this.good(k,p))any=true;if(!any)return false}
+    this.key=k;store.set('vk',x);for(const p of Net.peers.values()){this.hand(p);this.check(p)}return true}
+};
 const Net={
   id:Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>b.toString(16).padStart(2,'0')).join(''),
   code:'',seq:1,peers:new Map(),clients:[],key:null,topic:'',on:{},joined:0,settled:false,mic:null,
   async start(code,fresh){
-    this.code=code;this.joined=Date.now();this.settled=!!fresh;clearTimeout(this.sT);if(!fresh)this.sT=setTimeout(()=>{this.settled=true},4000);
-    const E=new TextEncoder(),h=new Uint8Array(await crypto.subtle.digest('SHA-256',E.encode('erica-topic:'+code)));
-    this.topic='erica-reunion/v1/'+Array.from(h.slice(0,12),b=>b.toString(16).padStart(2,'0')).join('');
-    const k=await crypto.subtle.importKey('raw',E.encode(code),'PBKDF2',false,['deriveKey']);
-    this.key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:E.encode('erica-reunion'),iterations:150000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    Voice.init();this.code=code;this.joined=Date.now();this.settled=!!fresh;clearTimeout(this.sT);if(!fresh)this.sT=setTimeout(()=>{this.settled=true},4000);
+    // 방 주소와 열쇠 모두 느린 계산을 거쳐 만듦: 중계 서버에 보이는 방 주소에서 방 코드를 거꾸로 찾기 어렵게
+    const E=new TextEncoder(),k=await crypto.subtle.importKey('raw',E.encode(code),'PBKDF2',false,['deriveBits']),base=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:E.encode('erica-reunion-2'),iterations:400000,hash:'SHA-256'},k,256));
+    const sub=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array([...base,...E.encode(t)])));
+    if(this.code!==code)return;
+    this.topic='erica-reunion/v2/'+hex((await sub('topic')).slice(0,12));this.key=await crypto.subtle.importKey('raw',await sub('key'),'AES-GCM',false,['encrypt','decrypt']);
+    if(this.code!==code)return;
     if(typeof mqtt==='undefined'){this.on.state&&this.on.state();return}
     for(const u of RELAYS){
       try{
@@ -1091,6 +1112,7 @@ const Net={
       this.on.prof(p,o);if(o.ask)this.hello(false);return;
     }
     if(o.t==='re'){p.tries=0;if(this.id<p.id&&p.last-(p.dialed||0)>3000)this.dial(p);return}
+    if(o.t==='va'){if(direct&&typeof o.h==='string'&&o.h.length===64){p.va=o.h;Voice.check(p)}return}
     if(o.t==='sg'){this.signal(p,o.d);return}
     if(o.t==='p'){if(o.s<p.lastP)return;p.lastP=o.s}
     this.on.msg(p,o);
@@ -1107,7 +1129,7 @@ const Net={
     }
   },
   drop(p){this.close(p);this.peers.delete(p.id);this.on.leave(p)},
-  close(p){try{p.pc&&p.pc.close()}catch(e){}if(p.au){p.au.srcObject=null;p.au.remove();p.au=null}p.pc=p.dc=null;p.snd=null},
+  close(p){try{p.pc&&p.pc.close()}catch(e){}if(p.au){p.au.srcObject=null;p.au.remove();p.au=null}p.pc=p.dc=null;p.snd=null;p.va='';p.vok=false},
   /* 방에 가장 먼저 온 사람이 몬스터와 미니게임을 진행. 나가면 다음 사람이 이어받음 */
   leader(){
     let id=null,j=Infinity;const n=performance.now(),pick=all=>{
@@ -1122,15 +1144,15 @@ const Net={
     this.close(p);if(typeof RTCPeerConnection==='undefined')return null;
     const pc=p.pc=new RTCPeerConnection(ICE);p.g=g;p.q=[];p.dialed=performance.now();
     pc.onicecandidate=e=>{if(e.candidate)this.send({t:'sg',d:{g,c:e.candidate.toJSON()}},{to:p.id,bus:true})};
-    pc.ontrack=e=>{const a=p.au||(p.au=document.createElement('audio'));a.autoplay=true;a.setAttribute('playsinline','');a.srcObject=new MediaStream([e.track]);document.body.append(a);a.play().catch(()=>{this.wake=true})};
+    pc.ontrack=e=>{const a=p.au||(p.au=document.createElement('audio'));a.autoplay=true;a.muted=!p.vok;a.setAttribute('playsinline','');a.srcObject=new MediaStream([e.track]);document.body.append(a);a.play().catch(()=>{this.wake=true})};
     pc.onconnectionstatechange=()=>this.on.state();
     return pc;
   },
-  chan(p,dc){p.dc=dc;dc.onopen=()=>{p.tries=0;p.dl=performance.now();this.on.state()};dc.onclose=()=>this.on.state();dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<20000){try{const o=JSON.parse(e.data);if(o.f===p.id)this.recv(o,true)}catch(x){}}}},
+  chan(p,dc){p.dc=dc;dc.onopen=()=>{Voice.hand(p);p.tries=0;p.dl=performance.now();this.on.state()};dc.onclose=()=>this.on.state();dc.onmessage=e=>{if(typeof e.data==='string'&&e.data.length<20000){try{const o=JSON.parse(e.data);if(o.f===p.id)this.recv(o,true)}catch(x){}}}},
   async dial(p){
     p.tries=(p.tries||0)+1;
     const g=Math.random().toString(36).slice(2,8),pc=this.mk(p,g);if(!pc)return;
-    try{this.chan(p,pc.createDataChannel('d'));p.snd=pc.addTransceiver('audio',{direction:'sendrecv'}).sender;if(this.mic)p.snd.replaceTrack(this.mic);
+    try{this.chan(p,pc.createDataChannel('d'));p.snd=pc.addTransceiver('audio',{direction:'sendrecv'}).sender;
       await pc.setLocalDescription(await pc.createOffer());this.send({t:'sg',d:{g,o:opus(pc.localDescription.sdp)}},{to:p.id,bus:true})}catch(e){}
   },
   async signal(p,d){
@@ -1139,7 +1161,7 @@ const Net={
       if(d.o){
         const pc=this.mk(p,d.g);if(!pc)return;pc.ondatachannel=e=>this.chan(p,e.channel);
         await pc.setRemoteDescription({type:'offer',sdp:d.o});const tr=pc.getTransceivers()[0];
-        if(tr){tr.direction='sendrecv';p.snd=tr.sender;if(this.mic)p.snd.replaceTrack(this.mic)}
+        if(tr){tr.direction='sendrecv';p.snd=tr.sender}
         await pc.setLocalDescription(await pc.createAnswer());this.send({t:'sg',d:{g:d.g,a:opus(pc.localDescription.sdp)}},{to:p.id,bus:true});this.flush(p);
       }else if(d.a){if(p.pc&&d.g===p.g&&p.pc.signalingState==='have-local-offer'){await p.pc.setRemoteDescription({type:'answer',sdp:d.a});this.flush(p)}}
       else if(d.c){
@@ -1156,7 +1178,7 @@ const Net={
       const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}),t=s.getAudioTracks()[0];
       if(!this.code){t.stop();return}
       this.mic=t;t.onended=()=>{this.micStop();this.on.micEnd()};this.meter(s);
-      for(const p of this.peers.values())if(p.snd)p.snd.replaceTrack(t).catch(()=>{});
+      for(const p of this.peers.values())if(p.snd&&p.vok)p.snd.replaceTrack(t).catch(()=>{});
     }
     if(this.mic){this.mic.enabled=on;if(!on)this.micT=setTimeout(()=>this.micStop(),window.RU_MIC||20000)}
   },
@@ -1741,7 +1763,7 @@ async function invite(){const u=link();if(!u){toast('방 코드 '+Net.code);retu
 function openRoom(){
   const b=openPop('room','우리 방');const f=h('div','field');f.style.marginTop=0;const i=h('input');i.id='linkBox';i.readOnly=true;i.value=link()||Net.code;i.setAttribute('aria-label','초대 링크');f.append(i);const x=h('button','mid pk jua','친구 부르기');x.onclick=invite;f.append(x);b.append(f,h('p','small',`방 코드 ${Net.code} · 최대 ${MAXP}명`+(Net.online?'':' · 서버에 연결하는 중')));
   const L=h('div','list');row(L,myName+' (나)',`Lv.${bag.lv} · 10초 ${bag.ten?tenText(bag.ten):'-'} · 한 바퀴 ${bag.race?(bag.race/1000).toFixed(2)+'초':'-'} · 좀비 ${bag.zom?bag.zom.toFixed(1)+'초':'-'}`);
-  for(const p of Net.peers.values()){const ok=p.dc&&p.dc.readyState==='open';row(L,p.name,(ok?'음성 연결됨':'채팅만 연결됨 (음성은 시도 중)')+(p.rec[1]?` · 10초 ${tenText(p.rec[1])}`:'')+(p.rec[0]?` · 한 바퀴 ${(p.rec[0]/1000).toFixed(2)}초`:'')+(p.rec[2]?` · 좀비 ${p.rec[2].toFixed(1)}초`:''),'만나러','',()=>{tp(p.tx+1.200,p.tz+1.200);closePop()})}b.append(L);const bk=h('button','mid jua','백업 코드');bk.style.cssText='width:100%;margin-top:12px';bk.onclick=openBackup;b.append(bk);
+  for(const p of Net.peers.values()){const ok=p.dc&&p.dc.readyState==='open';row(L,p.name,(!ok?'채팅만 연결됨 (음성은 시도 중)':p.vok?'음성 연결됨':!Voice.key?'연결됨 · 비밀번호를 넣으면 목소리가 들려요':p.va?'음성 비밀번호가 서로 달라요':'친구가 아직 음성 비밀번호를 안 넣었어요')+(p.rec[1]?` · 10초 ${tenText(p.rec[1])}`:'')+(p.rec[0]?` · 한 바퀴 ${(p.rec[0]/1000).toFixed(2)}초`:'')+(p.rec[2]?` · 좀비 ${p.rec[2].toFixed(1)}초`:''),'만나러','',()=>{tp(p.tx+1.200,p.tz+1.200);closePop()})}b.append(L);const vb=h('button','mid jua',Voice.key?'음성 비밀번호 바꾸기':'음성 비밀번호 넣기');vb.style.cssText='width:100%;margin-top:12px';vb.onclick=()=>openVoice();b.append(vb);const bk=h('button','mid jua','백업 코드');bk.style.cssText='width:100%;margin-top:12px';bk.onclick=openBackup;b.append(bk);
 }
 function openPlay(){const b=openPop('play','놀거리'),L=h('div','list');
   row(L,'OX 퀴즈','민주광장에서 정답 쪽으로 뛰기. 혼자도 가능','시작','pk',()=>askGame('ox'));row(L,'술래잡기','75초 동안 술래를 가장 짧게 한 사람이 1등. 술래는 두 배 빨라요','시작','pk',()=>askGame('tag'));row(L,'운동장 한 바퀴','부스터를 먹고 바나나를 피하는 달리기. 혼자도 가능','시작','pk',()=>askGame('race'));row(L,'좀비 피하기','돌진하고 뛰어드는 좀비를 구르기로 피하기. 혼자도 가능','시작','pk',()=>askGame('zom'));row(L,'10초 맞추기','딱 10초에 멈추기. 가장 가까운 기록이 친구들에게 보여요','하기','pk',openTen);row(L,'척척문방구','때려서 번 냥으로 무기, 모자, 날개 사기','가기','',()=>{tp(162,-41);if(shopTab===3)shopTab=0;openShop()});row(L,'멍냥펫샵','졸졸 따라다니며 말도 하는 애완동물 데려오기','가기','',()=>{tp(162,36);openPets()});row(L,'추억분식','떡볶이를 사 두면 싸우면서 먹을 수 있어요','가기','',()=>{tp(162,-52);openFood()});row(L,'몬스터 잡으러','잔디공터와 대운동장에 많아요','가기','',()=>{tp(-57,50);closePop()});b.append(L);}
@@ -1812,8 +1834,15 @@ $('#bPlay').onclick=openPlay;$('#bEmo').onclick=openEmo;$('#bChat').onclick=()=>
 function chat(on){$('#chatbar').hidden=!on;const i=$('#chatIn');if(on){i.focus({preventScroll:true});window.scrollTo(0,0)}else{i.blur();window.scrollTo(0,0)}}
 $('#chatX').onclick=()=>chat(false);
 $('#chatbar').onsubmit=e=>{e.preventDefault();const i=$('#chatIn'),t=i.value.trim();if(!t){chat(false);return}i.value='';log(myName,t);say(me,t);if(Net.peers.size)Net.send({t:'c',m:t})};
+/* 음성 비밀번호 창. then: 맞으면 이어서 할 일(마이크 켜기) */
+function openVoice(then){
+  const b=openPop('voice','음성채팅 비밀번호');b.append(h('p','small','같은 비밀번호를 넣은 친구끼리만 목소리가 들려요. 처음이면 정해서 친구들에게 알려 주세요'));
+  const f=h('div','field'),i=h('input'),k=h('button','mid pk jua','확인'),q=h('p','small','8글자 이상. 이 폰에서는 다음부터 안 물어봐요');i.id='vpw';i.maxLength=40;i.placeholder='비밀번호';i.autocomplete='off';i.autocapitalize='none';i.spellcheck=false;i.setAttribute('autocorrect','off');i.setAttribute('aria-label','음성채팅 비밀번호');f.append(i,k);b.append(f,q);
+  k.onclick=async()=>{const v=i.value.trim();if(v.length<8){q.textContent='8글자 이상으로 적어 주세요';return}if(k.disabled)return;k.disabled=true;q.textContent='확인하는 중…';let ok=null;try{ok=await Voice.set(v)}catch(e){}k.disabled=false;
+    if(!ok){q.textContent=ok===false?'친구들 비밀번호와 달라요. 다시 확인해 주세요':'지금은 쓸 수 없어요. https 주소로 열어 주세요';Sfx.no();return}i.blur();if(popK==='voice')closePop();if(then)then();else toast('음성 비밀번호를 저장했어요')};
+  i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)k.click()};i.focus()}
 let micBusy=false;function micUI(){const on=!!(Net.mic&&Net.mic.enabled);$('#bMic').classList.toggle('live',on);$('#micT').textContent=on?'말하는 중':'마이크';$('#micoff').style.display=on?'none':''}
-$('#bMic').onclick=async()=>{if(micBusy)return;micBusy=true;const on=!(Net.mic&&Net.mic.enabled);try{if(on&&!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw 0;await Net.setMic(on);toast(on?'마이크 켜짐. 친구들에게 들려요':'마이크 꺼짐')}catch(e){toast('마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요',4000)}micBusy=false;micUI()};
+$('#bMic').onclick=async()=>{if(micBusy)return;if(!Voice.key&&!Net.mic){openVoice(()=>$('#bMic').onclick());return}micBusy=true;const on=!(Net.mic&&Net.mic.enabled);try{if(on&&!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw 0;await Net.setMic(on);toast(on?'마이크 켜짐. 비밀번호가 같은 친구에게만 들려요':'마이크 꺼짐')}catch(e){toast('마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요',4000)}micBusy=false;micUI()};
 
 /* ============ 들어가기 화면 ============ */
 const TABS=[['얼굴','f',FACE,'s',SKIN],['머리','h',HAIR,'hc',HAIRC],['상의','t',TOPS,'tc',TOPC],['하의','bt',BOTS,'b',BOTC]];let tab=0;

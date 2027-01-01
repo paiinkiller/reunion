@@ -116,6 +116,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .tag{position:absolute;left:0;top:0;will-change:transform;display:flex;flex-direction:column;align-items:center;width:210px;margin-left:-105px}
 .tag div{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;width:100%}
 .tag span{font-size:13.5px;color:#fff;background:#2b2547b8;border-radius:9px;padding:1px 9px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acc{padding:0 14px}#acc.in{background:#1f9d66}#rooms .small{flex:none;margin:0 2px 0 0}#rooms button{max-width:none}.gbtn{min-height:44px;margin:14px 0 6px;display:flex;justify-content:center}.list .mine{background:#fff0d6;border-radius:12px;padding-left:10px;padding-right:10px}.list>div>b{font-size:17px;flex:none}a.small{display:block;margin-top:12px;text-align:center}
 .num.g{color:#9bf5b4}#hit.heal{background:#1f9d66}.tag.hl span::before{content:'✚ ';color:#9bf5b4}
 .tag span.talk{background:#1f9d66}.tag span.it{background:var(--pinkd)}
 .tag p{margin:0 0 5px;background:#fff;color:var(--ink);border-radius:14px;padding:6px 12px;font-size:15px;max-width:200px;overflow-wrap:anywhere;box-shadow:0 3px 10px #0003;line-height:1.35}
@@ -176,8 +177,9 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <div class="top2"><div class="tabs" id="tabs"></div><button id="rand" class="jua">랜덤</button></div>
     <div id="opts" class="opts"></div>
     <div id="cols" class="opts"></div>
-    <div class="field"><input id="name" maxlength="8" placeholder="이름 (친구들이 알아볼 이름)" autocomplete="off" aria-label="이름"></div>
+    <div class="field"><input id="name" maxlength="8" placeholder="이름 (친구들이 알아볼 이름)" autocomplete="off" aria-label="이름"><button class="mid jua" id="acc">로그인</button></div>
     <div class="field" id="codeRow" hidden><input id="code" maxlength="6" placeholder="방 코드 6글자" autocomplete="off" autocapitalize="characters" aria-label="방 코드"></div>
+    <div id="rooms" class="opts" hidden></div>
     <div id="btns"><button class="jua pk" id="go">방만들기</button><button class="jua" id="join">들어가기</button><button class="jua" id="bkBtn">백업코드</button></div>
   </div>
 </div>
@@ -1837,7 +1839,7 @@ function openRoom(){
   for(const p of Net.peers.values()){const ok=p.dc&&p.dc.readyState==='open';row(L,p.name,(!ok?'채팅만 연결됨 '+(!Voice.key?'(음성은 시도 중)':{user:'(오늘 음성 중계를 다 씀)',day:'(오늘 음성 중계를 다 씀)',month:'(이번 달 음성 중계를 다 씀)'}[Net.tOff]||'(음성은 시도 중)'):p.vok?'음성 연결됨'+(p.relay?' (중계)':''):!Voice.key?'연결됨 · 비밀번호를 넣으면 목소리가 들려요':p.va?'음성 비밀번호가 서로 달라요':'친구가 아직 음성 비밀번호를 안 넣었어요')+(p.rec[1]?` · 10초 ${tenText(p.rec[1])}`:'')+(p.rec[0]?` · 한 바퀴 ${(p.rec[0]/1000).toFixed(2)}초`:'')+(p.rec[2]?` · 좀비 ${p.rec[2].toFixed(1)}초`:''),'만나러','',()=>{tp(p.tx+1.200,p.tz+1.200);closePop()})}b.append(L);if(!Voice.key){const vb=h('button','mid jua','음성 비밀번호 넣기');vb.style.cssText='width:100%;margin-top:12px';vb.onclick=()=>openVoice();b.append(vb)}const bk=h('button','mid jua','백업 코드');bk.style.cssText='width:100%;margin-top:12px';bk.onclick=openBackup;b.append(bk);
 }
 function openPlay(){const b=openPop('play','놀거리'),L=h('div','list');
-  row(L,'OX 퀴즈','민주광장에서 정답 쪽으로 뛰기. 혼자도 가능','시작','pk',()=>askGame('ox'));row(L,'술래잡기','75초 동안 술래를 가장 짧게 한 사람이 1등. 술래는 두 배 빨라요','시작','pk',()=>askGame('tag'));row(L,'운동장 한 바퀴','부스터를 먹고 바나나를 피하는 달리기. 혼자도 가능','시작','pk',()=>askGame('race'));row(L,'좀비 피하기','돌진하고 뛰어드는 좀비를 구르기로 피하기. 혼자도 가능','시작','pk',()=>askGame('zom'));row(L,'10초 맞추기','딱 10초에 멈추기. 가장 가까운 기록이 친구들에게 보여요','하기','pk',openTen);row(L,'척척문방구','때려서 번 냥으로 무기, 모자, 날개 사기','가기','',()=>{tp(162,-41);if(shopTab===3)shopTab=0;openShop()});row(L,'멍냥펫샵','졸졸 따라다니며 말도 하는 애완동물 데려오기','가기','',()=>{tp(162,36);openPets()});row(L,'추억분식','떡볶이를 사 두면 싸우면서 먹을 수 있어요','가기','',()=>{tp(162,-52);openFood()});row(L,'몬스터 잡으러','잔디공터와 대운동장에 많아요','가기','',()=>{tp(-57,50);closePop()});b.append(L);}
+  row(L,'OX 퀴즈','민주광장에서 정답 쪽으로 뛰기. 혼자도 가능','시작','pk',()=>askGame('ox'));row(L,'술래잡기','75초 동안 술래를 가장 짧게 한 사람이 1등. 술래는 두 배 빨라요','시작','pk',()=>askGame('tag'));row(L,'운동장 한 바퀴','부스터를 먹고 바나나를 피하는 달리기. 혼자도 가능','시작','pk',()=>askGame('race'));row(L,'좀비 피하기','돌진하고 뛰어드는 좀비를 구르기로 피하기. 혼자도 가능','시작','pk',()=>askGame('zom'));row(L,'순위표','로그인한 친구들의 최고 기록','보기','pk',()=>openRank());row(L,'10초 맞추기','딱 10초에 멈추기. 가장 가까운 기록이 친구들에게 보여요','하기','pk',openTen);row(L,'척척문방구','때려서 번 냥으로 무기, 모자, 날개 사기','가기','',()=>{tp(162,-41);if(shopTab===3)shopTab=0;openShop()});row(L,'멍냥펫샵','졸졸 따라다니며 말도 하는 애완동물 데려오기','가기','',()=>{tp(162,36);openPets()});row(L,'추억분식','떡볶이를 사 두면 싸우면서 먹을 수 있어요','가기','',()=>{tp(162,-52);openFood()});row(L,'몬스터 잡으러','잔디공터와 대운동장에 많아요','가기','',()=>{tp(-57,50);closePop()});b.append(L);}
 /* 떡볶이: 미리 사 두고 싸우면서 먹는 회복약 */
 const FOOD=10,FOODMAX=99;let eatT=0;bag.pot=clamp(bag.pot|0,0,FOODMAX);
 function potUI(){$('#potN').textContent=bag.pot;$('#pot').classList.toggle('none',!bag.pot)}
@@ -1911,7 +1913,7 @@ const lockText=ms=>{const s=Math.ceil(ms/1000),H=s/3600|0,m=(s%3600)/60|0;return
 let voiceT;
 function openVoice(then){
   const b=openPop('voice','음성채팅 비밀번호');b.append(h('p','small','지금은 시험 중이라 비밀번호를 아는 친구만 음성채팅을 할 수 있어요'));
-  const f=h('div','field'),i=h('input'),k=h('button','mid pk jua','확인'),q=h('p','small','한 번 맞히면 이 폰에서는 다음부터 안 물어봐요');i.id='vpw';i.maxLength=40;i.placeholder='비밀번호';i.autocomplete='off';i.autocapitalize='none';i.spellcheck=false;i.setAttribute('autocorrect','off');i.setAttribute('aria-label','음성채팅 비밀번호');f.append(i,k);b.append(f,q);
+  const f=h('div','field'),i=h('input'),k=h('button','mid pk jua','확인'),q=h('p','small','한 번 맞히면 이 폰에서는 다음부터 안 물어봐요');i.id='vpw';i.maxLength=40;i.placeholder='비밀번호';i.autocomplete='off';i.autocapitalize='none';i.spellcheck=false;i.setAttribute('autocorrect','off');i.setAttribute('aria-label','음성채팅 비밀번호');f.append(i,k);b.append(f,q);if(!Acc.s){const a=h('button','mid jua','구글 로그인하면 비밀번호가 필요 없어요');a.style.cssText='width:100%;margin-top:10px';a.onclick=()=>openAcc();b.append(a)}
   let busy=false,was=false;const tick=()=>{if(!i.isConnected){clearInterval(voiceT);return}const L=lockLeft();i.disabled=L>0;k.disabled=busy||L>0;k.style.opacity=L>0?.45:'';if(L>0){q.textContent=`여러 번 틀려서 잠겼어요. ${lockText(L)} 뒤에 다시 할 수 있어요`;was=true}else if(was){was=false;q.textContent='다시 입력할 수 있어요'}};
   clearInterval(voiceT);voiceT=setInterval(tick,500);
   k.onclick=async()=>{const v=i.value.trim();if(!v){i.focus();return}if(busy||lockLeft())return;busy=true;tick();q.textContent='확인하는 중…';let R=null;try{R=await Voice.set(v)}catch(e){}busy=false;
@@ -2251,6 +2253,100 @@ function openBackup(){
     q.textContent=`${bkText(r.name,r.bag)} — 지금 것은 지워지고 이걸로 바뀌어요`;k.textContent='바꾸기';k.className='mid pk jua'};
 }
 $('#bkBtn').onclick=openBackup;
+
+
+/* ============ 계정 (구글 로그인은 선택) ============
+   로그인하면 백업 코드와 같은 내용을 확인 서버에 저장하고, 음성 비밀번호 없이 음성을 쓰고, 열린 방과 순위표를 봄.
+   구글에서는 계정 번호만 받아 쓰고 이메일과 사진은 저장하지 않음. 이 번호(GID)는 공개되어도 되는 값 */
+const GID=window.RU_GID||'500391456073-d45a6gvve08j17sglck5aivsjf991ahu.apps.googleusercontent.com';
+const Acc={
+  ...{s:'',id:'',rev:0,at:0},...store.get('acc',{}),dirty:!!store.get('accd',0),busy:false,clash:null,next:0,
+  keep(){store.set('acc',{s:this.s,id:this.id,rev:this.rev,at:this.at})},
+  async api(o,quick){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(GATE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...o,...(this.s?{s:this.s}:{})}),signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer',keepalive:!!quick}),j={c:r.status,...await r.json()};if(j.c===401&&o.a!=='login'&&this.s)this.forget('로그인이 풀렸어요. 기록은 이 폰에 그대로 있어요');return j}finally{clearTimeout(t)}},
+  touch(){if(this.s&&!this.dirty){this.dirty=true;store.set('accd',1)}},
+  clean(){this.dirty=false;store.set('accd',0)},
+  /* 바뀐 것이 있으면 1분에 한 번, 방을 나가거나 앱을 나갈 때는 바로 저장 */
+  async save(quick,force){
+    if(!this.s||this.busy||this.clash&&!force||!this.dirty&&!force)return;this.busy=true;this.clean();
+    try{const j=await this.api({a:'save',rev:this.rev,force:force?1:0,data:makeBackup(),name:myName||'',st:{lv:bag.lv,xp:bag.xp,race:bag.race||0,zom:bag.zom||0,ten:bag.ten||0}},quick);
+      if(j.c===200){this.rev=j.rev;this.at=Date.now();this.keep()}else if(j.c===409){this.touch();this.clash=j;if(playing)toast('다른 폰에서 같은 계정으로 놀고 있어요. 방에서 나가면 어느 기록을 쓸지 고를 수 있어요',5000);else this.choose()}else this.touch();
+    }catch(e){this.touch()}finally{this.busy=false;accUI()}
+  },
+  blank:()=>bag.lv<=1&&!bag.xp&&!bag.coin&&bag.w.length<2&&bag.h.length<2&&bag.g.length<2&&bag.p.length<2,
+  /* 서버 기록과 이 폰 기록 맞추기 */
+  settle(j,first){
+    this.name=j.name;if(j.vk)Voice.take(j.vk);const r=j.data&&readBackup(j.data);
+    if(!r||j.data===makeBackup()){this.rev=j.rev;this.keep();if(r)this.clean();else{this.touch();this.save()}return}
+    const mine=first?!this.blank():this.dirty;
+    if(!mine){if(first||j.rev!==this.rev){useBackup(r);this.rev=j.rev;this.at=Date.now();this.keep();this.clean()}return}
+    if(!first&&j.rev===this.rev){this.save();return}
+    this.clash=j;if(!playing)this.choose();
+  },
+  choose(){
+    const j=this.clash,r=j&&readBackup(j.data);if(!r){this.clash=null;return}const b=openPop('clash','어느 기록을 쓸까요?'),L=h('div','list');b.append(h('p','small','이 폰과 계정의 기록이 서로 달라요. 고르지 않은 쪽은 지워져요'));
+    const go=f=>{this.clash=null;this.rev=j.rev;this.keep();f();closePop();accUI()};
+    row(L,'계정에 저장된 기록',bkText(r.name,r.bag),'이걸로','pk',()=>go(()=>{useBackup(r);this.clean()}));row(L,'이 폰의 기록',bkText(myName,bag),'이걸로','',()=>go(()=>{this.touch();this.save(false,true)}));b.append(L)},
+  async login(cred,x){
+    const o={a:'login',cred},k=x||Voice.x;if(k)o.y=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('server|'+k))));this.s='';const j=await this.api(o);
+    if(j.c===200&&j.s){Object.assign(this,{s:j.s,id:j.id,rev:0,clash:null});this.keep();this.settle(j,true);accUI();loadRooms()}return j},
+  forget(msg){const v=!!this.s;this.s=this.id='';this.rev=this.at=0;this.clash=null;store.set('acc',{});this.clean();if(v){Voice.drop();if(msg&&playing)toast(msg,4000)}accUI();showRooms([])},
+  async start(){if(!this.s)return;accUI();try{const j=await this.api({a:'me'});if(j.c===200)this.settle(j,false)}catch(e){}accUI();loadRooms()}
+};
+{const o=store.set;store.set=(k,v)=>{o(k,v);if(k==='bag'||k==='look'||k==='name')Acc.touch()}}
+Voice.take=async function(x){if(!/^[0-9a-f]{64}$/.test(x)||this.x===x&&this.key)return;try{this.key=await this.load(x);this.x=x;store.set('vk',x);for(const p of Net.peers.values()){this.hand(p);this.check(p)}}catch(e){}};
+{const o=Voice.ask;Voice.ask=async function(x,turn){if(turn&&Acc.s){const j=await Acc.api({a:'turn'});if(j.c!==401)return{s:j.c,...j,...(j.c===200?{}:{s:503})}}return o.call(this,x,turn)}}
+function accUI(){const b=$('#acc');b.textContent=Acc.s?'내 계정':'로그인';b.classList.toggle('in',!!Acc.s);if(popK==='acc'&&Acc.s)openAcc()}
+/* 구글 버튼은 로그인 창을 열 때만 불러옴 */
+let gsi;const loadGsi=()=>gsi||(gsi=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>ok(google.accounts.id);s.onerror=()=>{gsi=null;no()};document.head.append(s)}));
+const agoText=t=>{const m=(Date.now()-t)/6e4|0;return m<1?'방금':m<60?m+'분 전':m<1440?(m/60|0)+'시간 전':(m/1440|0)+'일 전'};
+let delSure=0;
+function openAcc(){
+  const b=openPop('acc',Acc.s?'내 계정':'로그인'),L=h('div','list');
+  if(Acc.s){
+    row(L,Acc.clash?'기록을 골라 주세요':'기록 저장',Acc.clash?'다른 폰의 기록과 달라요':Acc.at?`계정에 저장했어요 · ${agoText(Acc.at)}`:'저장하는 중이에요',Acc.clash?'고르기':'지금 저장',Acc.clash?'pk':'',()=>{if(Acc.clash)Acc.choose();else{Acc.touch();Acc.save()}});
+    row(L,'순위표','레벨, 달리기, 좀비 피하기, 10초 맞추기','보기','pk',openRank);
+    const hid=!!store.get('hide',0);row(L,'열린 방 목록에 내 방 보이기',hid?'꺼짐 · 방 코드를 아는 친구만 들어와요':'켜짐 · 가입한 친구들이 보고 바로 들어와요',hid?'켜기':'끄기',hid?'pk':'',()=>{store.set('hide',hid?0:1);beatRoom();openAcc()});
+    row(L,'로그아웃','기록은 이 폰과 계정에 모두 남아요','로그아웃','',async()=>{await Acc.save();try{await Acc.api({a:'out'})}catch(e){}Acc.forget();openAcc()});
+    const sure=performance.now()<delSure;row(L,'계정 지우기','서버의 기록과 순위를 모두 지워요. 이 폰의 기록은 남아요',sure?'정말 지우기':'지우기',sure?'pk':'',async()=>{if(!sure){delSure=performance.now()+6000;openAcc();return}try{const j=await Acc.api({a:'del'});if(j.c===200){Acc.forget();openAcc()}}catch(e){toast('지우지 못했어요. 잠시 뒤에 다시 해 주세요')}});
+    b.append(L);return}
+  b.append(h('p','small','로그인하지 않아도 놀 수 있어요. 로그인하면 폰을 바꿔도 레벨과 물건이 그대로이고, 비밀번호 없이 음성채팅을 하고, 열린 방과 순위표를 볼 수 있어요'));
+  const q=h('p','small',''),g=h('div','gbtn');b.append(g,q);const a=h('a','small','개인정보 안내');a.href='privacy.html';a.target='_blank';a.rel='noopener';b.append(a);
+  if(/KAKAOTALK|FBAN|FBAV|Instagram|NAVER\(|Line\//i.test(navigator.userAgent)){q.textContent='이 앱 안에서는 구글 로그인이 안 돼요. 사파리나 크롬에서 열어 주세요';if(/KAKAOTALK/i.test(navigator.userAgent)){const k=h('button','mid pk jua','브라우저로 열기');k.onclick=()=>$('#kakaoBtn').onclick();g.append(k)}return}
+  q.textContent='불러오는 중…';
+  loadGsi().then(G=>{if(!g.isConnected)return;q.textContent='';G.initialize({client_id:GID,ux_mode:'popup',callback:r=>gotGoogle(r.credential)});G.renderButton(g,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ko',width:Math.min(300,innerWidth-60)})}).catch(()=>{q.textContent='구글에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요'});
+}
+async function gotGoogle(cred,x){
+  let j;if(popK==='acc'){const p=$('#popB .gbtn + .small');if(p)p.textContent='로그인하는 중…'}
+  try{j=await Acc.login(cred,x)}catch(e){j={c:0}}
+  if(j.c===200&&j.s){Sfx.up();if(popK!=='clash'){openAcc();if(playing)toast('로그인했어요')}return j}
+  if(j.c===200&&j.join||j.c===403||j.c===429){if(popK!=='join')openJoin(cred);return j}
+  openAcc();const p=$('#popB .gbtn + .small');setTimeout(()=>{if(p)p.textContent=j.full?'가입할 수 있는 자리가 다 찼어요':'로그인하지 못했어요. 다시 해 주세요'},60);return j;
+}
+/* 처음 가입할 때만: 초대받은 사람인지 비밀번호로 확인 (음성채팅 비밀번호와 같음) */
+function openJoin(cred){
+  const b=openPop('join','처음 오셨네요');b.append(h('p','small','초대받은 친구만 가입할 수 있어요. 초대한 친구에게 받은 비밀번호를 한 번만 넣어 주세요'));
+  const f=h('div','field'),i=h('input'),k=h('button','mid pk jua','가입'),q=h('p','small','');i.id='joinpw';i.maxLength=40;i.placeholder='비밀번호';i.autocomplete='off';i.autocapitalize='none';i.spellcheck=false;i.setAttribute('autocorrect','off');i.setAttribute('aria-label','가입 비밀번호');f.append(i,k);b.append(f,q);if(lockLeft())q.textContent=`여러 번 틀려서 잠겼어요. ${lockText(lockLeft())} 뒤에 다시 할 수 있어요`;
+  k.onclick=async()=>{const v=i.value.trim();if(!v){i.focus();return}if(k.disabled)return;k.disabled=true;q.textContent='확인하는 중…';let j;try{j=await gotGoogle(cred,await Voice.make(v))}catch(e){j={c:0}}k.disabled=false;if(j.s)return;Sfx.no();i.value='';
+    if(j.c===429){store.set('vlock',{u:Date.now()+j.left});q.textContent=`여러 번 틀려서 잠겼어요. ${lockText(j.left)} 뒤에 다시 할 수 있어요`}else if(j.c===403)q.textContent=`비밀번호가 틀렸어요 (5번 중 ${j.n}번)`;else q.textContent='연결하지 못했어요. 잠시 뒤에 다시 해 주세요'};
+  i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)k.click()};i.focus()}
+/* 열린 방: 가입한 친구들이 있는 방을 처음 화면에 보여 줌 */
+function showRooms(l){const e=$('#rooms');e.hidden=!l.length;e.replaceChildren(h('span','small','열린 방'),...l.map(r=>{const b=h('button','',`${r.who.slice(0,3).join(', ')} · ${r.n}명`);b.onclick=()=>{$('#codeRow').hidden=false;$('#code').value=r.code;$('#join').click()};return b}))}
+let roomsT=0;async function loadRooms(){roomsT=Date.now();if(!Acc.s||playing){if(!Acc.s)showRooms([]);return}try{const j=await Acc.api({a:'rooms'});if(!playing&&j.c===200&&Array.isArray(j.rooms))showRooms(j.rooms)}catch(e){}}
+let beatT2=0;async function beatRoom(){beatT2=Date.now();if(!Acc.s||!playing)return;try{await Acc.api({a:'in',code:store.get('hide',0)?'':Net.code,n:Net.peers.size+1})}catch(e){}}
+let wasIn=false,savT=Date.now();
+function accTick(){
+  const n=Date.now();if(playing!==wasIn){wasIn=playing;if(playing)setTimeout(beatRoom,1500);else{Acc.save();if(Acc.clash)Acc.choose();if(Acc.s)Acc.api({a:'bye'}).catch(()=>{});setTimeout(loadRooms,800)}}
+  if(!Acc.s||document.hidden)return;if(playing&&n-beatT2>60000)beatRoom();if(!playing&&n-roomsT>30000)loadRooms();if(n-savT>60000){savT=n;Acc.save()}
+}
+setInterval(accTick,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)Acc.save(true)});addEventListener('pagehide',()=>Acc.save(true));
+/* 순위표 */
+let rankTab=0;
+async function openRank(){
+  const b=openPop('rank','순위표');if(!Acc.s){const k=h('button','mid pk jua','로그인');k.onclick=openAcc;b.append(h('p','small','로그인한 친구들끼리 순위를 겨뤄요'),k);return}
+  const q=h('p','small','불러오는 중…');b.append(q);await Acc.save();let j;try{j=await Acc.api({a:'rank'})}catch(e){}if(popK!=='rank')return;if(!j||j.c!==200){q.textContent='불러오지 못했어요. 잠시 뒤에 다시 해 주세요';return}
+  const K=[['레벨','lv',v=>'Lv.'+v],['달리기','race',tenText],['좀비','zom',v=>v.toFixed(1)+'초'],['10초','ten',tenText]],draw=()=>{const t=h('div','tabs'),L=h('div','list');K.forEach((x,i)=>{const g=h('button',i===rankTab?'on':'',x[0]);g.onclick=()=>{rankTab=i;draw()};t.append(g)});const l=j[K[rankTab][1]]||[];
+    for(const x of l){const r=row(L,`${x.r}위  ${x.name}`,'');r.classList.toggle('mine',!!x.me);r.append(h('b','',K[rankTab][2](x.v)))}b.replaceChildren(t,l.length?L:h('p','small','아직 기록이 없어요. 첫 번째가 되어 보세요'))};draw()}
+$('#acc').onclick=openAcc;Acc.start();accUI();
 
 </script>
 </body>

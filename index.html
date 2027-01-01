@@ -915,7 +915,7 @@ const MON=[
  {n:'중간고사',hp:400,c:250,x:300,sp:1.800,d:17,s:1.150,h:5.600}];
 const isB=t=>t===4||t===8; // 보스
 /* 피 100배. 오래 때리는 만큼 받는 냥과 경험치는 10배 */
-for(const m of MON){m.hp*=100;m.c*=10;m.x*=10}
+for(const m of MON){const k=isB(MON.indexOf(m))?20:10;m.hp*=100;m.c*=k;m.x*=k} // 보스는 20배
 const eyes=(b,y,z,g=.22,r=.12,mad)=>{for(const s of [-1,1]){b.at(G.ball,'#fff',s*g,y,z,r*1.25,r*1.4,r*.7);b.at(G.ball,'#2b2230',s*g*.92,y-.01,z+r*.55,r*.7,r*.85,r*.5);if(mad)b.at(G.box,'#2b2230',s*g,y+r*1.7,z+r*.4,r*2.2,r*.45,r*.5,0,0,s*.4)}};
 const monGeo=[b=>{b.at(G.ball,'#8fd694',0,.5,0,.72,.6,.72);b.at(G.ball,'#b7efb5',-.25,.85,.3,.16,.1,.1);b.at(G.box,'#fff8f1',0,1.120,0,.75,.03,.95,.12,.3);b.at(G.box,'#d83f68',.05,1.145,-.2,.4,.02,.06,.12,.3);b.at(G.box,'#9aa3c7',0,1.140,.1,.5,.02,.04,.12,.3);eyes(b,.6,.62)},
  b=>{b.at(G.cyl,'#d83f68',0,.95,0,.68,.5,.68,Math.PI/2);b.at(G.cyl,'#fff8f1',0,.95,.1,.56,.44,.56,Math.PI/2);for(const s of [-1,1]){b.at(G.ball,'#ffc35c',s*.42,1.68,0,.27,.22,.27);b.at(G.cyl,'#5d5272',s*.32,.2,0,.08,.4,.08)}b.at(G.ball,'#5d5272',0,1.78,0,.1);b.at(G.box,'#2b2230',0,.66,.34,.32,.07,.03);eyes(b,1.050,.33,.22,.12,1)},
@@ -1326,8 +1326,12 @@ let playing=false,yaw=0,pitch=.34,camD=8,last=performance.now(),menuAv=null;
 /* 다음 레벨까지 필요한 경험치: 뒤로 갈수록 가파르게 늘어남 */
 /* 성장 속도 (사용자 결정): 혼자 24시간 쉬지 않고 사냥해서 100레벨까지 7일(168시간), 무기·모자·날개·동물은 한 종류를 모두 사는 데 각각 7일.
    값과 경험치는 cal.cjs로 계산한 것. 몬스터 피나 보상을 바꾸면 다시 계산할 것 */
-const xpNeed=()=>Math.round(40+bag.lv*12+bag.lv**3*1.72);
-for(const [A,p] of [[WEAPONS,[20,41,82,170,340,690,1400,2800,5700,12000,24000,48000,97000,200000,400000,810000,1700000,3300000,6800000,14000000]],[HATS,[60,110,210,410,770,1500,2700,5200,9800,19000,35000,66000,130000,240000,450000,850000,1600000,3000000,5700000,11000000]],[WINGS,[80,150,270,500,920,1700,3100,5700,11000,19000,36000,66000,120000,220000,410000,750000,1400000,2500000,4700000,8600000]],[PETS,[100,190,340,640,1200,2200,4100,7500,14000,26000,48000,89000,170000,310000,570000,1100000,2000000,3600000,6700000,12000000]]])A.slice(1).sort((a,b)=>a.c-b.c).forEach((x,i)=>x.c=p[i]);
+const xpNeed=()=>Math.round(40+bag.lv*12+bag.lv**3*0.115);
+/* 경험치가 차 있으면 레벨을 올림 (필요 경험치가 줄었을 때 쌓아 둔 것도 여기서 정리) */
+function lvUp(){const l=bag.lv;while(bag.lv<LVMAX&&bag.xp>=xpNeed()){bag.xp-=xpNeed();bag.lv++}if(bag.lv>=LVMAX)bag.xp=0;return bag.lv>l}
+/* 이 레벨에서 혼자 사냥할 때 1초에 버는 냥과 경험치(어림). 미니게임 보상의 기준 */
+const perSec=()=>6+1.5*bag.lv;
+for(const [A,p] of [[WEAPONS,[20,35,62,110,190,330,590,1000,1800,3200,5600,9800,17000,30000,53000,93000,160000,290000,500000,890000]],[HATS,[60,98,160,260,430,710,1200,1900,3100,5100,8300,14000,22000,37000,60000,98000,160000,260000,430000,700000]],[WINGS,[80,130,200,330,520,830,1300,2100,3400,5400,8600,14000,22000,35000,56000,89000,140000,230000,360000,570000]],[PETS,[100,160,260,410,660,1100,1700,2800,4400,7100,11000,18000,29000,47000,76000,120000,190000,310000,500000,810000]]])A.slice(1).sort((a,b)=>a.c-b.c).forEach((x,i)=>x.c=p[i]);
 /* 큰 돈은 짧게: 12,345 → 1.2만, 14,000,000 → 1,400만 */
 const won=n=>n<10000?n.toLocaleString():(n<1e6?(Math.floor(n/1000)/10).toLocaleString():Math.floor(n/1e4).toLocaleString())+'만';
 const people=()=>[{id:Net.id,me:true,x:me.x,z:me.z,name:myName},...[...Net.peers.values()].map(p=>({id:p.id,x:p.x,z:p.z,name:p.name}))];
@@ -1340,6 +1344,7 @@ function log(who,text){
   if(!who){const n=performance.now();if(n-(logT.get(text)??-1e9)<10000)return;logT.set(text,n);if(logT.size>80)logT.clear()} // 똑같은 알림은 10초에 한 번만
   const p=document.createElement('p');if(who){const b=document.createElement('b');b.textContent=who;p.append(b)}else p.className='sys';p.append(text);const L=$('#log');L.append(p);while(L.children.length>5)L.firstChild.remove();setTimeout(()=>{p.style.opacity=0;setTimeout(()=>p.remove(),700)},who?14000:6000)}
 function hud(){
+  lvUp();
   $('#lv').textContent='Lv.'+bag.lv;$('#coin').textContent=won(bag.coin)+'냥';$('#hpb').style.width=clamp(me.hp,0,100)+'%';$('#xpb').style.width=(bag.lv>=LVMAX?100:bag.xp/xpNeed()*100)+'%';
   const n=Net.peers.size+1;$('#roomT').textContent=n>1?n+'명 모임':'친구 부르기';$('#dot').className=Net.online?'ok':'';$('#codeT').textContent=Net.code;potUI();
 }
@@ -1439,14 +1444,25 @@ function hurt(id,d,by,kx,kz){
   const o=mons.get(id);if(!o)return;o.hp-=d;o.lt=performance.now();o.by.add(by);o.tgt=by;o.anger=7;const k=isB(o.ty)?1.5:9;o.kx=clamp(kx,-1,1)*k;o.kz=clamp(kz,-1,1)*k;if(o.hp>0)return;
   const m={t:'k',i:id,y:o.ty,by:nearBy(o.by,o,isB(o.ty)?40:28),x:+o.x.toFixed(1),z:+o.z.toFixed(1)};if(Net.peers.size)Net.send({...m});monDied(m.i,m.y,m.by,m.x,m.z);sendMons();
 }
-function gain(c,xp,x,z){const pb=1+(PETS[look.pt].a||0)/100;c=Math.round(c*pb);xp=Math.round(xp*pb);bag.coin+=c;bag.xp+=xp;num('+'+won(c)+'냥',x,2.300,z,'c');const l0=bag.lv;while(bag.xp>=xpNeed()&&bag.lv<LVMAX){bag.xp-=xpNeed();bag.lv++}if(bag.lv>l0){me.hp=100;Sfx.up();petSay('lv');toast(bag.lv>=LVMAX?'최고 레벨 100을 달성했어요!':`레벨 ${bag.lv}! 더 세게 때려요`,3000);burst(me.x,1.500,me.z,'#ffc35c',24,7)}if(bag.lv>=LVMAX)bag.xp=0;saveBag();hud()}
+function gain(c,xp,x,z,o={}){const pb=o.mini?1:1+(PETS[look.pt].a||0)/100;c=Math.round(c*pb);xp=Math.round(xp*pb);bag.coin+=c;bag.xp+=xp;num('+'+won(c)+'냥'+(o.t||''),x,2.300,z,'c');if(lvUp()){me.hp=100;Sfx.up();petSay('lv');toast(bag.lv>=LVMAX?'최고 레벨 100을 달성했어요!':`레벨 ${bag.lv}! 더 세게 때려요`,3000);burst(me.x,1.500,me.z,'#ffc35c',24,7)}saveBag();hud();return[c,xp]}
+/* 친구와 함께 잡으면 한 명마다 25%씩, 두 배까지 더 받음 */
+const withPals=n=>1+Math.min(1,.25*Math.max(0,n-1));
+/* 미니게임 보상: 같은 시간 사냥한 것보다 많게. 혼자 1.2배, 친구와 하면 1등 2배, 2등 1.7배, 나머지 1.5배 */
+let miniPay='';
+function payMini(){
+  const g=game,i=rank().findIndex(a=>a[0]===Net.id),s=g.sc[Net.id]||0;miniPay='';if(i<0)return;
+  const sec=g.k==='ox'?s/7*95:g.k==='race'?(s?40:0):g.k==='zom'?Math.min(ZMAX,s):75,n=g.who.length,m=n<2?1.2:[2,1.7][i]||1.5;if(!sec)return;
+  const v=Math.max(1,Math.round(sec*m*perSec())),[c,x]=gain(v,v,me.x,me.z,{mini:1});miniPay=`${n>1?i+1+'등! ':''}+${won(c)}냥${bag.lv<LVMAX?' · 경험치 +'+won(x):''}`;
+}
 function monDied(id,ty,by,x,z){
   const o=mons.get(id),T=MON[ty];if(!T)return;if(o){x=o.g.position.x;z=o.g.position.z;delMon(o)}
   burst(x,1,z,['#8fd694','#d83f68','#a78fd6','#e58a4e','#ffc35c','#a06a4c','#d6923f','#4fae74','#fdfbf4'][ty],isB(ty)?50:16,isB(ty)?10:6);if(dist({x,z},me)<30)Sfx.coin();
-  if(by.includes(Net.id))gain(T.c+(rnd(T.c*.4)|0),T.x,x,z);
+  if(by.includes(Net.id)){const k=withPals(by.length);gain((T.c+(rnd(T.c*.4)|0))*k,T.x*k,x,z,{t:k>1?` 함께 +${Math.round(k*100-100)}%`:''})};
   if(isB(ty)){log('',ty===4?'기말고사가 끝났다! 종강이다!':'중간고사가 끝났다! 반은 왔다!');Sfx.up()}
 }
-function bopMe(d,x,z,n){if(me.down>0||me.safe>0)return;me.safe=.8;me.hp-=d;const a=Math.atan2(me.x-x,me.z-z);me.kx=Math.sin(a)*8;me.kz=Math.cos(a)*8;me.vy=3.500;me.y+=.01;$('#flash').style.opacity=.75;setTimeout(()=>$('#flash').style.opacity=0,120);Sfx.ow();num('-'+Math.round(d),me.x,2.100,me.z,'o');if(navigator.vibrate)navigator.vibrate(40);
+/* 레벨이 낮으면 덜 아픔: 1레벨 12%에서 조금씩 올라 30레벨부터 그대로 */
+const softHit=()=>Math.min(1,.12+.88*(bag.lv-1)/29);
+function bopMe(d,x,z,n){if(me.down>0||me.safe>0)return;d=Math.max(1,d*softHit());me.safe=.8;me.hp-=d;const a=Math.atan2(me.x-x,me.z-z);me.kx=Math.sin(a)*8;me.kz=Math.cos(a)*8;me.vy=3.500;me.y+=.01;$('#flash').style.opacity=.75;setTimeout(()=>$('#flash').style.opacity=0,120);Sfx.ow();num('-'+Math.round(d),me.x,2.100,me.z,'o');if(navigator.vibrate)navigator.vibrate(40);
   if(me.hp<=0){me.hp=0;me.down=3;toast(`${n||'몬스터'}에게 당했어요. 잠깐 쉬는 중`)}hud()}
 let respawn=[];
 function leadTick(dt){
@@ -1804,8 +1820,8 @@ function onGame(){
     if(g.k==='race'&&g.ph==='run'&&!race){race={t:performance.now(),a:Math.atan2((me.z-TRACK.z)/TRACK.b,(me.x-TRACK.x)/TRACK.a),sum:0,done:0};Sfx.up()}
     if(g.k==='tag'&&g.ph==='run'){if(g.it===Net.id){toast('내가 술래! 아무나 잡아요');Sfx.no()}else Sfx.bell()}
     if(g.k==='zom'&&g.ph==='run'&&!prev.includes('zomrun')){Sfx.no();toast('좀비가 온다! 도망쳐요')}
-    if(g.ph==='ans'){const ok=oxSide(me)===QZ[g.q][1];ok?Sfx.up():Sfx.no();toast(ok?'정답!':'땡!');if(ok){bag.coin+=5;saveBag();hud()}}
-    if(g.ph==='end'){race=null;clearFx();const r=rank()[0];if(r&&r[0]===Net.id&&!prev.includes('end')&&(g.k!=='zom'||g.who.length>1)){bag.coin+=40;saveBag();hud();toast('1등! 40냥을 받았어요');me.av.emote(9);Sfx.up();petSay('win',true)}}
+    if(g.ph==='ans'){const ok=oxSide(me)===QZ[g.q][1];ok?Sfx.up():Sfx.no();toast(ok?'정답!':'땡!')}
+    if(g.ph==='end'){race=null;clearFx();const r=rank()[0];if(!prev.includes('end'))payMini();if(r&&r[0]===Net.id&&!prev.includes('end')&&(g.k!=='zom'||g.who.length>1)){me.av.emote(9);Sfx.up();petSay('win',true)}}
   }
   b.className=(g.ph==='run'?'mini':'')+(g.k==='zom'&&g.ph!=='end'?' see':'');$('#toast').classList.toggle('see',g.k==='zom'&&g.ph!=='end');b.replaceChildren();const el=(c,t)=>{const e=document.createElement('div');e.className=c;e.textContent=t;b.append(e);return e};
   if(g.ph==='join'){el('q jua',`${nameOf(g.by)} 님이 ${GN[g.k]}를 시작했어요`);el('t','');if(!inG()){const r=el('row','');const x=document.createElement('button');x.className='mid pk jua';x.textContent='같이 하기';x.onclick=()=>{Net.lead?(game.who.push(Net.id),pushGame()):Net.send({t:'gj'},{to:Net.leader()});x.textContent='들어가는 중';x.className='mid off'};x.style.pointerEvents='auto';r.append(x)}}
@@ -1813,7 +1829,7 @@ function onGame(){
   else if(g.ph==='ans'){el('q jua',`정답은 ${QZ[g.q][1]?'O':'X'}`);el('t','')}
   else if(g.ph==='ready'){el('q jua','준비…');el('t',g.k==='zom'?'빨간 바닥이 보이면 비켜요! 때리기 버튼이 구르기로 바뀌고, 코앞에서 피하면 1초를 더 받아요. 하트는 3개':g.k==='race'?'화살표 방향으로 한 바퀴! 바나나와 껌은 피하거나 점프, 빙글빙글 도는 건 먹어요':'술래가 제일 적었던 사람이 이겨요. 술래는 두 배 빨라요')}
   else if(g.ph==='run'){el('q jua',g.k==='tag'?`술래: ${nameOf(g.it)}`:g.k==='zom'?(g.sc[Net.id]?'잡혔어요. 친구를 응원해요':'좀비를 피해요!'):'달려요!');el('t','')}
-  else if(g.ph==='end'){el('q jua',GN[g.k]+' 결과');const r=el('rank','');rank().forEach(([id,s],i)=>{for(const t of [i+1+'위',nameOf(id),g.k==='ox'?s+'문제':s?s.toFixed(g.k==='race'?2:g.k==='zom'?1:0)+'초':g.k==='race'?'못 들어옴':'0초']){const e=document.createElement('span');e.textContent=t;r.append(e)}})}
+  else if(g.ph==='end'){el('q jua',GN[g.k]+' 결과');const r=el('rank','');rank().forEach(([id,s],i)=>{for(const t of [i+1+'위',nameOf(id),g.k==='ox'?s+'문제':s?s.toFixed(g.k==='race'?2:g.k==='zom'?1:0)+'초':g.k==='race'?'못 들어옴':'0초']){const e=document.createElement('span');e.textContent=t;r.append(e)}});if(inG()&&miniPay)el('t',miniPay)}
   drawGame();
 }
 function rank(){const g=game;return g.who.map(i=>[i,g.sc[i]||0]).sort((a,b)=>g.k==='ox'||g.k==='zom'?b[1]-a[1]:g.k==='race'?(a[1]||999)-(b[1]||999):a[1]-b[1])}
@@ -2205,13 +2221,13 @@ function zomCheck(){ // 시작할 때 하트 채우기, 끝났을 때 기록
 /* ============ 10초 맞추기 ============ */
 const tenText=ms=>(ms/1000).toFixed(2)+'초',tenGap=ms=>Math.abs(ms-10000);
 function openTen(){
-  const b=openPop('ten','10초 맞추기');b.append(h('p','small','딱 10초에 멈춰 보세요. 3초가 지나면 숫자가 숨어요'));const w=h('div');w.id='ten';const n=h('div','n jua','0.00'),d=h('p','small',''),x=h('button','big jua','시작'),r=h('p','small');
+  const b=openPop('ten','10초 맞추기');b.append(h('p','small','딱 10초에 멈춰 보세요. 3초가 지나면 숫자가 숨어요. 0.3초 안으로 맞히면 냥과 경험치를 받아요'));const w=h('div');w.id='ten';const n=h('div','n jua','0.00'),d=h('p','small',''),x=h('button','big jua','시작'),r=h('p','small');
   const rec=()=>{const L=[[myName+' (나)',bag.ten||0],...[...Net.peers.values()].map(p=>[p.name,p.rec[1]])].filter(a=>a[1]>0).sort((a,c)=>tenGap(a[1])-tenGap(c[1]));r.textContent=L.length?'10초에 가까운 순서: '+L.map(a=>`${a[0]} ${tenText(a[1])}`).join(' · '):'아직 기록이 없어요'};
   w.append(n,d,x,r);b.append(w);rec();let t0=0;
   (function f(){if(popK!=='ten'||!w.isConnected)return;if(t0){const s=(performance.now()-t0)/1000;n.textContent=s<3?s.toFixed(2):'? ? ?'}requestAnimationFrame(f)})();
   x.addEventListener('pointerdown',e=>{e.preventDefault();if(!t0){t0=performance.now();x.textContent='멈춰!';d.textContent='';Sfx.bell();return}
     const v=Math.round(performance.now()-t0);if(v<400)return;t0=0;x.textContent='다시 하기';n.textContent=(v/1000).toFixed(2);const g=tenGap(v),best=!bag.ten||g<tenGap(bag.ten);
-    d.textContent=g<10?'완벽해요! 딱 10초!':`10초보다 ${(g/1000).toFixed(2)}초 ${v>10000?'늦었어요':'빨랐어요'}${best?' · 내 최고 기록!':''}`;best||g<300?Sfx.up():Sfx.hit(3);if(best){bag.ten=v;saveBag()}if(Net.peers.size)Net.send({t:'tn',v});rec()});
+    d.textContent=g<10?'완벽해요! 딱 10초!':`10초보다 ${(g/1000).toFixed(2)}초 ${v>10000?'늦었어요':'빨랐어요'}${best?' · 내 최고 기록!':''}`;best||g<300?Sfx.up():Sfx.hit(3);if(best){bag.ten=v;saveBag()}const sec=g<10?60:g<100?15:g<300?8:0;if(sec){const w=Math.round(sec*perSec()),[c]=gain(w,w,me.x,me.z,{mini:1});d.textContent+=` · ${won(c)}냥`}if(Net.peers.size)Net.send({t:'tn',v});rec()});
   openTen.rec=rec;
 }
 

@@ -64,9 +64,10 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #hud button{pointer-events:auto}
 .glass{background:#2b2547c4;border-radius:16px}
 #me{position:absolute;left:calc(var(--sl) + 12px);top:calc(var(--st) + 12px);display:flex;flex-direction:column;gap:7px;align-items:flex-start}
-#room{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 11px;font-size:16px}
-#r1{display:flex;gap:7px}#codeT{height:44px;padding:0 11px;font-size:15px;font-weight:600;letter-spacing:.04em;color:var(--sun)}
-@media(max-width:359px){#room{padding:0 9px 0 8px;font-size:14px;gap:6px}#r1{gap:4px}#codeT{padding:0 6px;font-size:13px;letter-spacing:0}}
+#room{display:flex;align-items:center;gap:8px;height:44px;padding:0 11px 0 10px;font-size:16px;white-space:nowrap}
+#r1{display:flex;gap:5px}#bSet{width:40px;height:44px;display:grid;place-items:center}#bSet svg{width:23px;height:23px}#codeT{height:44px;padding:0 9px;font-size:15px;font-weight:600;letter-spacing:.04em;color:var(--sun)}
+@media(max-width:389px){#room{padding:0 8px;font-size:14px;gap:5px}#r1{gap:4px}#codeT{padding:0 6px;font-size:13px;letter-spacing:0}#bSet{width:36px}}
+@media(max-width:345px){#room{padding:0 6px;font-size:12.5px}#codeT{padding:0 4px;font-size:12px}#bSet{width:32px}}
 #room i{width:10px;height:10px;border-radius:50%;background:var(--sun)}
 #room i.ok{background:#63e0a0}
 #stat{padding:7px 12px 9px;width:158px;font-size:14px}
@@ -182,7 +183,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 
 <div id="hud" hidden>
   <div id="me">
-    <div id="r1"><button id="room" class="glass"><i id="dot"></i><span id="roomT"></span></button><button id="codeT" class="glass" aria-label="방 코드 복사"></button></div>
+    <div id="r1"><button id="room" class="glass"><i id="dot"></i><span id="roomT"></span></button><button id="codeT" class="glass" aria-label="방 코드 복사"></button><button id="bSet" class="glass" aria-label="설정"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/><circle cx="12" cy="12" r="6.6"/></svg></button></div>
     <div id="stat" class="glass"><div><span id="lv"></span><span id="coin"></span></div><span class="bar"><b id="hpb"></b></span><span class="bar x"><b id="xpb"></b></span></div>
     <button id="bExit" class="glass">나가기</button>
   </div>
@@ -1051,13 +1052,13 @@ const Ear={
   start(rate){this.rate=rate;this.noisy=this.quiet=this.talk=0;this.r=[];this.v=[];this.t=0},
   push(w,now=performance.now()){
     const dt=this.t?Math.min(1.5,(now-this.t)/1000):.1;this.t=now;
-    const D=Math.max(1,Math.round(this.rate/12000)),N=w.length/D|0,x=new Float32Array(N);let m=0;for(let i=0;i<N;i++){let s=0;for(let j=0;j<D;j++)s+=w[i*D+j];m+=x[i]=s/D}m/=N;let e=0;for(let i=0;i<N;i++){x[i]-=m;e+=x[i]*x[i]}
-    const rms=Math.sqrt(e/N),f=this.rate/D;this.r.push(rms);if(this.r.length>100)this.r.shift();
+    const D=Math.max(1,Math.round(this.rate/12000)),N=w.length/D|0,x=new Float32Array(N);let m=0;for(let i=0;i<N;i++){let s=0;for(let j=0;j<D;j++)s+=w[i*D+j];m+=x[i]=s/D}m/=N;let a0=0,e=0,y=0;for(let i=0;i<N;i++){const v=x[i]-m;a0+=v*v;x[i]=i?v-.95*y:0;y=v;e+=x[i]*x[i]} // 낮게 깔리는 바람·모터 소리를 줄이고 비교
+    const all=Math.sqrt(a0/N),rms=Math.sqrt(e/N),f=this.rate/D;this.r.push(rms);if(this.r.length>100)this.r.shift();
     const floor=[...this.r].sort((a,b)=>a-b)[this.r.length*.15|0];let vo=false;
-    if(rms>.006&&rms>floor*2.2){const L=N*.6|0;let best=0;for(let k=f/400|0;k<=Math.min(N-L,f/75);k++){let c=0,p=0,q=0;for(let i=0;i<L;i++){c+=x[i]*x[i+k];p+=x[i]*x[i];q+=x[i+k]*x[i+k]}best=Math.max(best,c/Math.sqrt(p*q+1e-12))}vo=best>.6}
+    if(all>.006&&rms>floor*1.8){const L=N*.6|0;let best=0;for(let k=f/400|0;k<=Math.min(N-L,f/75);k++){let c=0,p=0,q=0;for(let i=0;i<L;i++){c+=x[i]*x[i+k];p+=x[i]*x[i];q+=x[i+k]*x[i+k]}best=Math.max(best,c/Math.sqrt(p*q+1e-12))}vo=best>.45}
     this.v.push(vo?1:0);if(this.v.length>30)this.v.shift();const speech=this.v.reduce((a,b)=>a+b,0)>=5;
     if(speech){this.noisy=this.quiet=0;this.talk=Date.now()}
-    else if(rms>.004){this.noisy+=dt;this.quiet=0}
+    else if(all>.004){this.noisy+=dt;this.quiet=0}
     else if((this.quiet+=dt)>10)this.noisy=0; // 조용한 것은 잡음으로 안 침
   }
 };
@@ -1371,7 +1372,8 @@ function knock(p,kx,kz){me.kx=kx*13;me.kz=kz*13;me.vy=5;me.y+=.01;Sfx.hit(1);bur
 
 /* 계절 */
 /* 계절은 날짜로만 정해짐: 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울 */
-function showSeason(k){setSeason(k);drawMap(mapImg.getContext('2d'),3)}
+let saver=!!store.get('save',0);
+function showSeason(k){setSeason(k);if(saver)grassM.visible=false;drawMap(mapImg.getContext('2d'),3)}
 setInterval(()=>{if(nowSeason()!==season)showSeason(nowSeason())},60000);
 
 /* ============ 몬스터 ============ */
@@ -1812,8 +1814,8 @@ function drawMap(g,k){const R=(c,x,z,w,d)=>{g.fillStyle=tint(c);g.fillRect((x-w/
 const mapImg=document.createElement('canvas');mapImg.width=WW*3;mapImg.height=WH*3;showSeason(nowSeason());
 /* 작은 지도: 내가 보는 쪽이 늘 위. 지도가 돌아감 */
 let miniA=Math.PI;
-function miniTick(){const g=$('#mini canvas').getContext('2d'),S=196,z=1.350;g.save();g.fillStyle=tint('#93b06c');g.fillRect(0,0,S,S);g.translate(S/2,S/2);g.scale(z,z);miniA=angLerp(miniA,me.r,.35);g.rotate(miniA-Math.PI);g.drawImage(mapImg,-(me.x-WX)*2.25,-(me.z-WZ)*2.25,WW*2.25,WH*2.25);const D=(x,z2,c,r)=>{let dx=(x-me.x)*2.25,dz=(z2-me.z)*2.25;const l=Math.hypot(dx,dz);if(l>66){if(r<4)return;dx*=66/l;dz*=66/l}g.fillStyle='#fff';g.beginPath();g.arc(dx,dz,r+1.3,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(dx,dz,r,0,7);g.fill()};
-  for(const o of mons.values())D(o.x,o.z,isB(o.ty)?'#d83f68':'#5d5272',isB(o.ty)?5:2);for(const p of Net.peers.values())D(p.x,p.z,'#1f9d66',4.500);g.rotate(Math.PI-miniA);g.fillStyle='#fff';g.strokeStyle='#d83f68';g.lineWidth=2.500;g.beginPath();g.moveTo(0,-9);g.lineTo(6.500,7);g.lineTo(0,3.500);g.lineTo(-6.500,7);g.closePath();g.fill();g.stroke();g.restore();$('#where').textContent=whereAm(me.x,me.z)}
+function miniTick(){const g=$('#mini canvas').getContext('2d'),S=196,z=.85,u=1.35/z;g.save();g.fillStyle=tint('#93b06c');g.fillRect(0,0,S,S);g.translate(S/2,S/2);g.scale(z,z);miniA=angLerp(miniA,me.r,.35);g.rotate(miniA-Math.PI);g.drawImage(mapImg,-(me.x-WX)*2.25,-(me.z-WZ)*2.25,WW*2.25,WH*2.25);const D=(x,z2,c,r)=>{let dx=(x-me.x)*2.25,dz=(z2-me.z)*2.25;const l=Math.hypot(dx,dz);if(l>66*u){if(r<4*u)return;dx*=66*u/l;dz*=66*u/l}g.fillStyle='#fff';g.beginPath();g.arc(dx,dz,r+1.3*u,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(dx,dz,r,0,7);g.fill()};
+  for(const o of mons.values())D(o.x,o.z,isB(o.ty)?'#d83f68':'#5d5272',(isB(o.ty)?5:1.7)*u);for(const p of Net.peers.values())D(p.x,p.z,'#1f9d66',4.5*u);g.rotate(Math.PI-miniA);g.scale(u,u);g.fillStyle='#fff';g.strokeStyle='#d83f68';g.lineWidth=2.500;g.beginPath();g.moveTo(0,-9);g.lineTo(6.500,7);g.lineTo(0,3.500);g.lineTo(-6.500,7);g.closePath();g.fill();g.stroke();g.restore();$('#where').textContent=whereAm(me.x,me.z)}
 function tp(x,z){if(busy()){toast('게임 중에는 순간이동을 할 수 없어요');return}const p={x,y:0,z};collide(p,.45);me.x=p.x;me.z=p.z;me.y=0;me.vy=0;me.kx=me.kz=0;burst(me.x,1,me.z,'#ffd3de',14,4);camSnap=true}
 let camSnap=true;
 
@@ -1987,9 +1989,12 @@ function step(dt){
   if(playing){itemTick(dt,performance.now()/1000);meTick(dt);if(Net.lead)leadTick(dt);monsTick(dt,performance.now()/1000);zomTick(dt);petTick(dt);propTick(dt);foeTick();gameTick(dt);raceTick();netTick(dt)}
   camTick(dt);fxTick(dt);if(playing){tagTick(me,dt,myName,talkT>0);if((uiT-=dt)<0){uiT=.05;miniTick();spotTick()}}
 }
-/* 배터리 아끼기: 평소 1초에 30번, 뛰는 미니게임 중에는 60번, 30초 동안 안 만지면 10번 그림 */
+/* 평소 1초에 60번 그림. 설정에서 배터리 절약을 켜면 30번(뛰는 미니게임 중에는 60번), 30초 동안 안 만지면 10번 */
 let acted=performance.now();for(const t of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel'])addEventListener(t,()=>{acted=performance.now()},{capture:true,passive:true});
-function fpsNow(){if(game&&game.ph!=='end'&&game.k!=='ox'&&inG())return 60;return performance.now()-acted>30000&&!game&&!hold&&stick.id===null&&me.hp>=100&&me.down<=0?10:30}
+function fpsNow(){if(!saver||game&&game.ph!=='end'&&game.k!=='ox'&&inG())return 60;return performance.now()-acted>30000&&!game&&!hold&&stick.id===null&&me.hp>=100&&me.down<=0?10:30}
+function saveMode(on){saver=on;store.set('save',on?1:0);sun.castShadow=!on;grassM.visible=!on&&season!==3;grX=1e9;pixel=Math.min(devicePixelRatio||1,on?1.3:2);renderer.setPixelRatio(pixel);size();frames=slow=0}
+function openSet(){const b=openPop('set','설정'),L=h('div','list');row(L,'배터리 절약 모드',saver?'켜짐 · 화면을 1초에 30번만 그리고 그림자와 풀잎을 꺼요. 30초 안 만지면 더 쉬어요':'꺼짐 · 켜면 덜 매끄러운 대신 배터리를 아껴요',saver?'끄기':'켜기',saver?'':'pk',()=>{saveMode(!saver);openSet()});b.append(L)}
+$('#bSet').onclick=openSet;if(saver)saveMode(true);
 renderer.shadowMap.autoUpdate=false;let shF=0;
 function loop(n){
   requestAnimationFrame(loop);const F=fpsNow();if(n-last<1000/F-4)return;

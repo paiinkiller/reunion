@@ -116,6 +116,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .tag{position:absolute;left:0;top:0;will-change:transform;display:flex;flex-direction:column;align-items:center;width:210px;margin-left:-105px}
 .tag div{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;width:100%}
 .tag span{font-size:13.5px;color:#fff;background:#2b2547b8;border-radius:9px;padding:1px 9px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gico{flex:none;width:50px;height:50px;border:2px solid var(--line);border-radius:14px;background:#fff;display:grid;place-items:center;overflow:hidden}#gico[hidden]{display:none}#ghint{margin:7px 0 0;font-size:12.5px;text-align:center}#ghint a{color:inherit}
 #acc{padding:0 14px}#acc.in{background:#1f9d66}#rooms .small{flex:none;margin:0 2px 0 0}#rooms button{max-width:none}.gbtn{min-height:44px;margin:14px 0 6px;display:flex;justify-content:center}.list .mine{background:#fff0d6;border-radius:12px;padding-left:10px;padding-right:10px}.list>div>b{font-size:17px;flex:none}a.small{display:block;margin-top:12px;text-align:center}
 .warn{margin:6px 0 4px;text-align:center;font-size:18px;font-weight:700;color:var(--pinkd)}
 .num.g{color:#9bf5b4}#hit.heal{background:#1f9d66}.tag.hl span::before{content:'✚ ';color:#9bf5b4}
@@ -178,7 +179,8 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <div class="top2"><div class="tabs" id="tabs"></div><button id="rand" class="jua">랜덤</button></div>
     <div id="opts" class="opts"></div>
     <div id="cols" class="opts"></div>
-    <div class="field"><input id="name" maxlength="8" placeholder="이름 (친구들이 알아볼 이름)" autocomplete="off" aria-label="이름"><button class="mid jua" id="acc">로그인</button></div>
+    <div class="field"><input id="name" maxlength="8" placeholder="이름 (친구들이 알아볼 이름)" autocomplete="off" aria-label="이름"><button class="mid jua" id="acc">로그인</button><div id="gico" hidden></div></div>
+    <p id="ghint" class="small">로그인하면 기록 저장, 음성대화 가능 · <a href="privacy.html" target="_blank" rel="noopener">개인정보 안내</a></p>
     <div class="field" id="codeRow" hidden><input id="code" maxlength="6" placeholder="방 코드 6글자" autocomplete="off" autocapitalize="characters" aria-label="방 코드"></div>
     <div id="rooms" class="opts" hidden></div>
     <div id="btns"><button class="jua pk" id="go">방만들기</button><button class="jua" id="join">들어가기</button></div>
@@ -2285,9 +2287,10 @@ const Acc={
 };
 {const o=store.set;store.set=(k,v)=>{o(k,v);if(k==='bag'||k==='look'||k==='name')Acc.touch()}}
 Voice.take=async function(x){if(!/^[0-9a-f]{64}$/.test(x)||this.x===x&&this.key)return;try{this.key=await this.load(x);this.x=x;store.set('vk',x);for(const p of Net.peers.values()){this.hand(p);this.check(p)}}catch(e){}};
-function accUI(){const b=$('#acc');b.textContent=Acc.s?'내 계정':'로그인';b.classList.toggle('in',!!Acc.s);if(popK==='acc'&&Acc.s)openAcc()}
-/* 구글 버튼은 로그인 창을 열 때만 불러옴 */
-let gsi;const loadGsi=()=>gsi||(gsi=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>ok(google.accounts.id);s.onerror=()=>{gsi=null;no()};document.head.append(s)}));
+function accUI(){const b=$('#acc');b.textContent=Acc.s?'내 계정':'로그인';b.classList.toggle('in',!!Acc.s);$('#ghint').hidden=!!Acc.s;const g=$('#gico');if(Acc.s||INAPP){g.hidden=true;b.hidden=false}else if(g.firstChild){g.hidden=false;b.hidden=true}else loadGsi().then(G=>{if(!g.firstChild)G.renderButton(g,{type:'icon',shape:'square',theme:'outline',size:'large',locale:'ko'});if(!Acc.s){g.hidden=false;b.hidden=true}}).catch(()=>{});if(popK==='acc'&&Acc.s)openAcc()}
+/* 구글 버튼은 구글이 주는 것을 그대로 씀(로고를 직접 그리거나 바꾸지 않음). 앱 안 브라우저이거나 못 불러오면 글자 버튼 '로그인' */
+const INAPP=/KAKAOTALK|FBAN|FBAV|Instagram|NAVER\(|Line\//i.test(navigator.userAgent);
+let gsi;const loadGsi=()=>gsi||(gsi=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{const G=google.accounts.id;G.initialize({client_id:GID,ux_mode:'popup',callback:r=>gotGoogle(r.credential)});ok(G)};s.onerror=()=>{gsi=null;no()};document.head.append(s)}));
 const agoText=t=>{const m=(Date.now()-t)/6e4|0;return m<1?'방금':m<60?m+'분 전':m<1440?(m/60|0)+'시간 전':(m/1440|0)+'일 전'};
 let delSure=0;
 function openAcc(){
@@ -2302,13 +2305,13 @@ function openAcc(){
     b.append(L);return}
   b.append(h('p','small','로그인하지 않아도 놀 수 있지만 기록은 이 기기에만 남아요. 로그인하면 음성대화를 할 수 있고, 폰을 바꿔도 레벨과 물건이 그대로이고, 친구의 열린 방과 순위표를 볼 수 있어요'),h('p','small','한 계정은 한 기기에서만 쓸 수 있어요. 새 기기에서 로그인하면 전에 쓰던 기기는 로그아웃돼요'));
   const q=h('p','small',''),g=h('div','gbtn');b.append(g,q);const a=h('a','small','개인정보 안내');a.href='privacy.html';a.target='_blank';a.rel='noopener';b.append(a);
-  if(/KAKAOTALK|FBAN|FBAV|Instagram|NAVER\(|Line\//i.test(navigator.userAgent)){q.textContent='이 앱 안에서는 구글 로그인이 안 돼요. 사파리나 크롬에서 열어 주세요';if(/KAKAOTALK/i.test(navigator.userAgent)){const k=h('button','mid pk jua','브라우저로 열기');k.onclick=()=>$('#kakaoBtn').onclick();g.append(k)}return}
+  if(INAPP){q.textContent='이 앱 안에서는 구글 로그인이 안 돼요. 사파리나 크롬에서 열어 주세요';if(/KAKAOTALK/i.test(navigator.userAgent)){const k=h('button','mid pk jua','브라우저로 열기');k.onclick=()=>$('#kakaoBtn').onclick();g.append(k)}return}
   q.textContent='불러오는 중…';
-  loadGsi().then(G=>{if(!g.isConnected)return;q.textContent='';G.initialize({client_id:GID,ux_mode:'popup',callback:r=>gotGoogle(r.credential)});G.renderButton(g,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ko',width:Math.min(300,innerWidth-60)})}).catch(()=>{q.textContent='구글에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요'});
+  loadGsi().then(G=>{if(!g.isConnected)return;q.textContent='';G.renderButton(g,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ko',width:Math.min(300,innerWidth-60)})}).catch(()=>{q.textContent='구글에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요'});
 }
 const gWait=t=>{const p=$('#popB .gbtn + .small');if(popK==='acc'&&p)p.textContent=t};
 async function gotGoogle(cred){
-  let j;gWait('로그인하는 중…');try{j=await Acc.login(cred)}catch(e){j={c:0}}
+  let j;if(popK!=='acc')openAcc();gWait('로그인하는 중…');try{j=await Acc.login(cred)}catch(e){j={c:0}}
   if(j.c===200&&Acc.s){Sfx.up();if(popK!=='clash')openAcc();if(playing)toast('로그인했어요. 이제 음성대화를 할 수 있어요');return}
   openAcc();setTimeout(()=>gWait(j.full?'가입할 수 있는 자리가 다 찼어요':j.many?'오늘은 가입이 너무 많아요. 내일 다시 해 주세요':'로그인하지 못했어요. 다시 해 주세요'),60);
 }
@@ -2329,7 +2332,7 @@ async function openRank(){
   const q=h('p','small','불러오는 중…');b.append(q);await Acc.save();let j;try{j=await Acc.api({a:'rank'})}catch(e){}if(popK!=='rank')return;if(!j||j.c!==200){q.textContent='불러오지 못했어요. 잠시 뒤에 다시 해 주세요';return}
   const K=[['레벨','lv',v=>'Lv.'+v],['달리기','race',tenText],['좀비','zom',v=>v.toFixed(1)+'초'],['10초','ten',tenText]],draw=()=>{const t=h('div','tabs'),L=h('div','list');K.forEach((x,i)=>{const g=h('button',i===rankTab?'on':'',x[0]);g.onclick=()=>{rankTab=i;draw()};t.append(g)});const l=j[K[rankTab][1]]||[];
     for(const x of l){const r=row(L,`${x.r}위  ${x.name}`,'');r.classList.toggle('mine',!!x.me);r.append(h('b','',K[rankTab][2](x.v)))}b.replaceChildren(t,l.length?L:h('p','small','아직 기록이 없어요. 첫 번째가 되어 보세요'))};draw()}
-$('#acc').onclick=openAcc;Acc.start();accUI();
+$('#acc').onclick=openAcc;accUI();Acc.start();
 
 </script>
 </body>

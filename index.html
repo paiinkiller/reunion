@@ -105,14 +105,9 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #banner .t{font-size:14px;color:#6d6484;margin-top:3px}
 #banner .rank{display:grid;grid-template-columns:auto 1fr auto;gap:3px 12px;text-align:left;margin-top:8px;font-size:15.5px}
 #banner .row{display:flex;gap:8px;margin-top:10px;justify-content:center}
-#foe{width:100%;background:#2b2547e8;border-radius:14px;padding:7px 12px 10px;border:2px solid #ffffff55}
-#foe p{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 5px;font-size:14px;font-variant-numeric:tabular-nums}#foe p b{font:400 18px Jua,sans-serif}
-#foe i{display:block;height:12px;border-radius:6px;background:#ffffff30;overflow:hidden}#foe i b{display:block;height:100%;border-radius:6px;background:#8fd694;transition:width .15s}
-.bossG{position:absolute;left:0;top:0;width:172px;margin:-44px 0 0 -86px;text-align:center;will-change:transform}
-.bossG b{font:400 17px Jua,sans-serif;color:var(--sun);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;display:block;line-height:1.25}
-.bossG i{display:block;position:relative;height:18px;border-radius:9px;background:#2b2547cc;border:2.500px solid #fff;overflow:hidden;box-shadow:0 2px 8px #0005}
-.bossG u,.bossG s{position:absolute;left:0;top:0;bottom:0;width:100%}.bossG s{background:#ffe08a;transition:width .7s .15s}.bossG u{background:linear-gradient(#ff6d88,#e8264d);z-index:1;transition:width .1s}
-.bossG i::after{content:'';position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1.500px),#2b254766 calc(10% - 1.500px) 10%)}
+.hpG{position:absolute;left:0;top:0;width:54px;height:8px;margin:-8px 0 0 -27px;border-radius:4px;background:#2b2547b0;border:1.5px solid #fff;overflow:hidden;will-change:transform}
+.hpG u{display:block;height:100%;background:#8fd694;transition:width .12s}
+.hpG.big{width:84px;height:10px;margin:-10px 0 0 -42px;border-radius:5px}.hpG.big u{background:#ff4f70}
 #banner.see{background:#2b254773;color:#fff;text-shadow:0 1px 3px #000a}#banner.see .t{color:#fff}#toast.see{background:#2b254773;text-shadow:0 1px 3px #000a}
 #toast{background:#2b2547e0;border-radius:14px;padding:8px 16px;font-size:15px;transition:opacity .3s;opacity:0}
 #combo{position:absolute;right:calc(var(--sr) + 24px);bottom:calc(var(--sb) + 312px);font-size:30px;color:var(--sun);text-shadow:0 2px 0 #2b2547;opacity:0;transition:opacity .3s}
@@ -193,7 +188,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   </div>
   <button id="mini" aria-label="지도 열기"><canvas width="196" height="196"></canvas></button>
   <div id="where"></div>
-  <div id="top"><div id="foe" hidden><p><b id="foeN"></b><span id="foeH"></span></p><i><b id="foeB"></b></i></div><div id="banner" hidden></div><div id="toast"></div></div>
+  <div id="top"><div id="banner" hidden></div><div id="toast"></div></div>
   <div id="combo" class="jua"></div>
   <div id="log"></div>
   <div id="stick"><b></b></div>
@@ -1175,7 +1170,6 @@ trees.forEach((t,i)=>props.set(pkey(t[0],t[1]),{k:pkey(t[0],t[1]),ty:'tree',i,x:
 cars.forEach((t,i)=>props.set(pkey(t[0],t[1]),{k:pkey(t[0],t[1]),ty:'car',i,x:t[0],z:t[1],w:t[4],hp:PK.car.hp,sh:0,by:new Set(),lt:0,back:0}));
 for(const p of props.values())p.wh=p.w.h;
 const treeProp=trees.map(t=>props.get(pkey(t[0],t[1])));
-let target=null,targetT=0;                       // 위쪽 큰 체력 막대에 보여 줄 대상
 function propAlive(p,on){p.w.h=on?p.wh:-1;if(p.ty==='car')carPose(p)}
 const cPos=new THREE.Vector3(),cQ=new THREE.Quaternion(),cS=new THREE.Vector3(),cM=new THREE.Matrix4(),cE=new THREE.Euler();
 function carPose(p){const t=cars[p.i],a=p.sh>0?Math.sin(p.sh*60)*.05:0,s=p.hp>0?1:0;carM.setMatrixAt(p.i,cM.compose(cPos.set(t[0],0,t[1]),cQ.setFromEuler(cE.set(0,t[3]?Math.PI/2:0,a)),cS.set(s,s,s)));carM.instanceMatrix.needsUpdate=true}
@@ -1202,28 +1196,28 @@ function propLead(dt){
   if((propT-=dt)<0){propT=.5;if(hurtProps.size||propWas||++propIdle>7){sendProps();propIdle=0}propWas=hurtProps.size}
 }
 function propTick(dt){for(const p of hurtProps)if(p.sh>0){p.sh-=dt;if(p.ty==='car')carPose(p)}}
-function propReset(){for(const p of [...hurtProps])healProp(p);target=null;$('#foe').hidden=true;for(const g of gauges.values())g.d.remove();gauges.clear()}
+function propReset(){for(const p of [...hurtProps])healProp(p);for(const g of gauges.values())g.d.remove();gauges.clear()}
 /* 때린 나무나 차 중 제일 가까운 하나 */
 function hitProp(W,fx,fz){
   let b=null,bd=W.r*.75;for(const p of props.values()){if(p.hp<=0||Math.abs(p.x-me.x)>7||Math.abs(p.z-me.z)>7)continue;const d=propDist(p),dx=clamp(me.x,p.w.x0,p.w.x1)-me.x,dz=clamp(me.z,p.w.z0,p.w.z1)-me.z,l=Math.hypot(dx,dz)||1;if(d<bd&&(dx*fx+dz*fz)/l>.25){b=p;bd=d}}
-  if(!b)return 0;const [dm,cr]=damage(W),x=clamp(me.x,b.w.x0,b.w.x1),z=clamp(me.z,b.w.z0,b.w.z1);num(cr?dm+'!':dm,x,1.900,z,cr?'c':'');burst(x,1.100,z,b.ty==='tree'?'#a87b62':'#ffe9a8',6);b.sh=.25;b.mine=1;hurtProps.add(b);target=b;targetT=6;
+  if(!b)return 0;const [dm,cr]=damage(W),x=clamp(me.x,b.w.x0,b.w.x1),z=clamp(me.z,b.w.z0,b.w.z1);num(cr?dm+'!':dm,x,1.900,z,cr?'c':'');burst(x,1.100,z,b.ty==='tree'?'#a87b62':'#ffe9a8',6);b.sh=.25;b.mine=1;hurtProps.add(b);
   if(Net.lead)hurtProp(b.k,dm,Net.id);else{b.hp=Math.max(1,b.hp-dm);Net.send({t:'ph',k:b.k,d:dm},{to:Net.leader()})}return 1;
 }
-/* 때리는 나무나 차의 체력은 화면 위쪽 막대, 보스 체력은 보스 머리 위를 따라다니는 게이지 */
-function foeTick(dt){
-  targetT-=dt;const o=target&&targetT>0&&target.hp>0?target:null,e=$('#foe');if(e.hidden!==!o)e.hidden=!o;bossGauge();if(!o)return;
-  const n=PK[o.ty].n,mx=PK[o.ty].hp,hp=Math.max(0,Math.ceil(o.hp)),t=hp.toLocaleString()+' / '+mx.toLocaleString();
-  if($('#foeN').textContent!==n)$('#foeN').textContent=n;if($('#foeH').textContent!==t){$('#foeH').textContent=t;$('#foeB').style.width=clamp(hp/mx*100,0,100)+'%'}
+/* 보스와 나무·차의 남은 피: 머리 위 작은 게이지만. 내 화면에 보일 때만 나오고 건물 뒤에 있으면 숨김 */
+const gauges=new Map();
+function seen(x,z){const cx=camera.position.x,cz=camera.position.z,dx=x-cx,dz=z-cz;
+  return!walls.some(w=>{if(w.h<4)return false;let a=0,b=.97;for(const [o,d,l,h] of [[cx,dx,w.x0,w.x1],[cz,dz,w.z0,w.z1]]){if(Math.abs(d)<1e-6){if(o<l||o>h)return false;continue}let p=(l-o)/d,q=(h-o)/d;if(p>q)[p,q]=[q,p];a=Math.max(a,p);b=Math.min(b,q);if(a>=b)return false}return true})}
+function gauge(key,x,y,z,f,big){
+  const q=project(x,y*.5,z),W=innerWidth,H=innerHeight;if(!q||q[0]<0||q[0]>W||q[1]<0||q[1]>H)return;
+  let g=gauges.get(key);if(!g){const d=document.createElement('div');d.className='hpG'+(big?' big':'');d.innerHTML='<u></u>';$('#tags').append(d);gauges.set(key,g={d,u:d.firstChild,p:-1,n:0,ok:true})}
+  g.t=1;if(g.n--<=0){g.n=8;g.ok=seen(x,z)}if(g.d.hidden===g.ok)g.d.hidden=!g.ok;if(!g.ok)return;
+  // 가까이 서면 머리가 화면 위로 넘어가므로 위쪽 버튼 아래까지만 올림
+  const t=project(x,y,z),top=W>H?58:232,Y=Math.max(t?t[1]:0,top);g.d.style.transform=`translate(${q[0].toFixed(1)}px,${Y.toFixed(1)}px)`;
+  if(Math.abs(f-g.p)>.0005){g.p=f;g.u.style.width=clamp(f*100,1.5,100)+'%'}
 }
-const gauges=new Map(),gRight=new THREE.Vector3();
-function bossGauge(){
-  for(const m of mons.values()){if(!isB(m.ty)||dist(m,me)>45)continue;let g=gauges.get(m.id);
-    if(!g){const d=document.createElement('div');d.className='bossG';d.innerHTML='<b></b><i><u></u><s></s></i>';d.firstChild.textContent=MON[m.ty].n;$('#tags').append(d);gauges.set(m.id,g={d,u:d.querySelector('u'),s:d.querySelector('s'),p:-1})}
-    // 화면 밖으로 나가면 가장자리에 붙어서 늘 보이게
-    const P=m.g.position,q=project(P.x,MON[m.ty].h*MON[m.ty].s*.94,P.z),W=innerWidth,H=innerHeight,land=W>H,top=land?62:236;let x,y;
-    if(q){x=q[0];y=q[1]}else{gRight.setFromMatrixColumn(camera.matrixWorld,0);x=(P.x-me.x)*gRight.x+(P.z-me.z)*gRight.z>0?W:0;y=H*.45}
-    x=clamp(x,92,W-92);y=clamp(y,top,H*(land?.45:.56));g.d.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-    const f=clamp(m.hp/m.max*100,0,100);if(Math.abs(f-g.p)>.05){g.p=f;g.u.style.width=g.s.style.width=f+'%'}g.t=1}
+function foeTick(){
+  for(const m of mons.values())if(isB(m.ty)&&m.hp>0&&dist(m,me)<45)gauge(m.id,m.g.position.x,MON[m.ty].h*MON[m.ty].s*.94,m.g.position.z,m.hp/m.max,true);
+  for(const p of hurtProps)if(p.hp>0&&p.hp<PK[p.ty].hp&&dist(p,me)<22)gauge(p.k,p.x,p.ty==='car'?3.1:3.5,p.z,p.hp/PK[p.ty].hp,false);
   for(const [id,g] of gauges){if(!g.t){g.d.remove();gauges.delete(id)}g.t=0}
 }
 
@@ -1895,7 +1889,7 @@ function size(){const w=innerWidth,H=innerHeight;renderer.setSize(w,H,false);cam
 addEventListener('resize',size);size();
 let slow=0,frames=0,uiT=0;
 function step(dt){
-  if(playing){itemTick(dt,performance.now()/1000);meTick(dt);if(Net.lead)leadTick(dt);monsTick(dt,performance.now()/1000);zomTick(dt);petTick(dt);propTick(dt);foeTick(dt);gameTick(dt);raceTick();netTick(dt)}
+  if(playing){itemTick(dt,performance.now()/1000);meTick(dt);if(Net.lead)leadTick(dt);monsTick(dt,performance.now()/1000);zomTick(dt);petTick(dt);propTick(dt);foeTick();gameTick(dt);raceTick();netTick(dt)}
   camTick(dt);fxTick(dt);if(playing){tagTick(me,dt,myName,talkT>0);if((uiT-=dt)<0){uiT=.05;miniTick();spotTick()}}
 }
 function loop(n){

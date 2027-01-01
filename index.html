@@ -52,8 +52,8 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .mid{height:50px;border-radius:14px;background:var(--night);color:#fff;padding:0 18px;flex:none;font-size:16px}
 .small{font-size:13.5px;color:#6d6484;margin:9px 0 0;text-align:center}
 .small button{text-decoration:underline;min-height:32px;color:var(--ink)}
-#btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-#btns button{height:56px;border-radius:16px;background:var(--night);color:#fff;font-size:19px}
+#btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+#btns button{position:relative;height:56px;border-radius:16px;background:var(--night);color:#fff;font-size:19px}
 #btns button.pk{background:var(--pinkd)}
 #btns button:active{transform:translateY(2px)}
 #kakao{pointer-events:auto;background:var(--sun);border-radius:14px;padding:10px 14px;margin:10px auto 0;max-width:420px;font-size:14.5px;text-align:left;color:var(--ink);text-shadow:none;display:flex;gap:10px;align-items:center}
@@ -116,6 +116,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .tag{position:absolute;left:0;top:0;will-change:transform;display:flex;flex-direction:column;align-items:center;width:210px;margin-left:-105px}
 .tag div{position:absolute;bottom:0;display:flex;flex-direction:column;align-items:center;width:100%}
 .tag span{font-size:13.5px;color:#fff;background:#2b2547b8;border-radius:9px;padding:1px 9px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roomsN{position:absolute;right:-4px;top:-7px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--sun);color:var(--ink);font:700 14px/24px system-ui,sans-serif}.list .mid.sm{min-width:0;padding:0 11px;font-size:14px}.big2{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:16px;padding:13px 16px;margin-top:10px}.big2 b{display:block;font-size:18px}.big2 span{font-size:14px;color:#6d6484}
 #gico{flex:none;width:44px;height:50px;display:grid;place-items:center}#gico[hidden]{display:none}#ghint{margin:7px 0 0;font-size:12.5px;text-align:center}#ghint a{color:inherit}
 #acc{padding:0 14px}#acc.in{background:#1f9d66}#rooms .small{flex:none;margin:0 2px 0 0}#rooms button{max-width:none}.gbtn{min-height:44px;margin:14px 0 6px;display:flex;justify-content:center}.list .mine{background:#fff0d6;border-radius:12px;padding-left:10px;padding-right:10px}.list>div>b{font-size:17px;flex:none}a.small{display:block;margin-top:12px;text-align:center}
 .warn{margin:6px 0 4px;text-align:center;font-size:18px;font-weight:700;color:var(--pinkd)}
@@ -182,8 +183,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <div class="field"><input id="name" maxlength="8" placeholder="이름 (친구들이 알아볼 이름)" autocomplete="off" aria-label="이름"><button class="mid jua" id="acc">로그인</button><div id="gico" hidden></div></div>
     <p id="ghint" class="small">로그인하면 기록 저장, 음성대화 가능 · <a href="privacy.html" target="_blank" rel="noopener">개인정보 안내</a></p>
     <div class="field" id="codeRow" hidden><input id="code" maxlength="6" placeholder="방 코드 6글자" autocomplete="off" autocapitalize="characters" aria-label="방 코드"></div>
-    <div id="rooms" class="opts" hidden></div>
-    <div id="btns"><button class="jua pk" id="go">방만들기</button><button class="jua" id="join">들어가기</button></div>
+    <div id="btns"><button class="jua pk" id="go">방만들기</button><button class="jua" id="join">들어가기</button><button class="jua" id="roomsB">방 목록<b id="roomsN" hidden></b></button></div>
   </div>
 </div>
 
@@ -1121,8 +1121,9 @@ const Net={
   moveNet(){if(!this.code)return;clearTimeout(this.nT);this.nT=setTimeout(()=>{if(!this.code)return;this.moved=true;for(const c of this.clients)this.kick(c)},600)},
   kick(c){try{if(c.connected&&c.stream)c.stream.destroy();else if(!c.reconnecting)c.reconnect()}catch(e){}},
   redial(){for(const p of this.peers.values()){p.tries=0;if(this.id<p.id)this.dial(p);else this.send({t:'re'},{to:p.id,bus:true})}},
+  out:new Set(), // 관리자가 내보낸 사람: 이 방에서는 더 상대하지 않음
   recv(o,direct){
-    if(!this.code||!o||typeof o.f!=='string'||o.f.length>12||o.f===this.id||(o.to&&o.to!==this.id))return;
+    if(!this.code||!o||typeof o.f!=='string'||o.f.length>12||o.f===this.id||(o.to&&o.to!==this.id)||this.out.has(o.f))return;
     let p=this.peers.get(o.f);
     if(o.t==='bye'){if(p)this.drop(p);return}
     if(!p){
@@ -1363,7 +1364,7 @@ function slashAt(o,r){slash.position.set(o.x,o.y+1.05,o.z);slash.scale.setScalar
 Net.on={
   state:hud,micEnd:()=>micUI(),relayOff(k){const t={user:'오늘 쓸 수 있는 음성 중계를 다 썼어요. 직접 연결되는 친구와는 계속 말할 수 있어요',day:'오늘 모두가 쓸 음성 중계를 다 썼어요. 직접 연결되는 친구와는 계속 말할 수 있어요',month:'이번 달 음성 중계를 다 썼어요. 직접 연결되는 친구와는 계속 말할 수 있어요'}[k];if(t)toast(t,6000)},noise(){Net.setMic(false);micUI();toast('3분 동안 말소리 없이 잡음만 들려서 마이크를 껐어요',5000);Sfx.no()},
   profile:()=>({n:myName,l:look,tk:0,x:+me.x.toFixed(1),z:+me.z.toFixed(1),rec:[bag.race,bag.ten||0,bag.zom||0],sn:season}),
-  join(p,o){
+  join(p,o){if(Net.leader()===Net.id)setTimeout(()=>Net.send({t:'vs',v:roomPub?1:0},{to:p.id}),800);
     Object.assign(p,{name:'친구',x:0,y:0,z:0,r:0,tx:0,ty:0,tz:0,tr:0,down:0,hp:100,tk:0,rec:[0,0,0]});p.av=new Avatar(o.l);p.tag=mkTag();scene.add(p.av.g);p.x=p.tx=clamp(+o.x||0,B.x0,B.x1);p.z=p.tz=clamp(+o.z||0,B.z0,B.z1);
     this.prof(p,o);log('',p.name+' 님이 왔어요');Sfx.bell();hud();if(Net.lead)setTimeout(()=>sendMons(true),300);
   },
@@ -1376,6 +1377,8 @@ Net.on={
       case 'c':{const t=String(o.m||'').slice(0,80);if(!t)break;log(p.name,t);say(p,t);Sfx.msg();break}
       case 'e':{const k=clamp(o.i|0,0,EMO.length-1);p.av.emote(k);if(k!==8)say(p,EMO[k][0],1);break}
       case 'a':p.av.swing();if(dist(p,me)<22)Sfx.swing();break;
+      case 'vs':if(p.id===Net.leader())roomPub=!!o.v;break;
+      case 'kk':kicked(o);break;
       case 'hl':healed(p,clamp(f(o.v),1,30));break;
       case 'hc':if(Net.lead&&p.av.look.jb===1)healCredit(p.id,String(o.i));break;
       case 'ph':if(Net.lead&&p.av.look.jb!==1)hurtProp(String(o.k),clamp(f(o.d),0,1500),p.id);break;
@@ -1835,7 +1838,7 @@ async function invite(){const u=link();if(!u){toast('방 코드 '+Net.code);retu
 function openRoom(){
   const b=openPop('room','우리 방');const f=h('div','field');f.style.marginTop=0;const i=h('input');i.id='linkBox';i.readOnly=true;i.value=link()||Net.code;i.setAttribute('aria-label','초대 링크');f.append(i);const x=h('button','mid pk jua','친구 부르기');x.onclick=invite;f.append(x);b.append(f,h('p','small',`방 코드 ${Net.code} · 최대 ${MAXP}명`+(Net.online?'':' · 서버에 연결하는 중')));
   const L=h('div','list');row(L,myName+' (나)',`Lv.${bag.lv} · 10초 ${bag.ten?tenText(bag.ten):'-'} · 한 바퀴 ${bag.race?(bag.race/1000).toFixed(2)+'초':'-'} · 좀비 ${bag.zom?bag.zom.toFixed(1)+'초':'-'}`);
-  for(const p of Net.peers.values()){const ok=p.dc&&p.dc.readyState==='open';row(L,p.name,(!ok?'채팅만 연결됨 '+(!Voice.key?'(음성은 시도 중)':{user:'(오늘 음성 중계를 다 씀)',day:'(오늘 음성 중계를 다 씀)',month:'(이번 달 음성 중계를 다 씀)'}[Net.tOff]||'(음성은 시도 중)'):p.hear?'음성 연결됨'+(p.relay?' (중계)':p.lan&&!p.vok?' (같은 와이파이)':''):!Voice.key?'연결됨 · 로그인하면 목소리가 들려요':'친구가 로그인하지 않아서 음성은 안 돼요')+(p.rec[1]?` · 10초 ${tenText(p.rec[1])}`:'')+(p.rec[0]?` · 한 바퀴 ${(p.rec[0]/1000).toFixed(2)}초`:'')+(p.rec[2]?` · 좀비 ${p.rec[2].toFixed(1)}초`:''),'만나러','',()=>{tp(p.tx+1.200,p.tz+1.200);closePop()})}b.append(L);if(!Voice.key){const vb=h('button','mid jua','로그인하고 음성대화 하기');vb.style.cssText='width:100%;margin-top:12px';vb.onclick=()=>openAcc();b.append(vb)}
+  for(const p of Net.peers.values()){const ok=p.dc&&p.dc.readyState==='open';row(L,p.name,(!ok?'채팅만 연결됨 '+(!Voice.key?'(음성은 시도 중)':{user:'(오늘 음성 중계를 다 씀)',day:'(오늘 음성 중계를 다 씀)',month:'(이번 달 음성 중계를 다 씀)'}[Net.tOff]||'(음성은 시도 중)'):p.hear?'음성 연결됨'+(p.relay?' (중계)':p.lan&&!p.vok?' (같은 와이파이)':''):!Voice.key?'연결됨 · 로그인하면 목소리가 들려요':'친구가 로그인하지 않아서 음성은 안 돼요')+(p.rec[1]?` · 10초 ${tenText(p.rec[1])}`:'')+(p.rec[0]?` · 한 바퀴 ${(p.rec[0]/1000).toFixed(2)}초`:'')+(p.rec[2]?` · 좀비 ${p.rec[2].toFixed(1)}초`:''),'만나러','',()=>{tp(p.tx+1.200,p.tz+1.200);closePop()});if(Acc.adm){const k=h('button','mid jua sm','내보내기');k.onclick=()=>{if(k.textContent==='정말요?')kickOut(p);else{k.textContent='정말요?';k.classList.add('pk')}};L.lastChild.append(k)}}if(Acc.s){const lead=Net.leader()===Net.id;row(L,roomPub?'공개 방':'친구만 보이는 방',(roomPub?'로그인한 사람 누구나 방 목록에서 보고 들어올 수 있어요':'전에 같이 놀았던 친구에게만 방 목록에 보여요')+(lead?'':' · 방장만 바꿀 수 있어요'),lead?(roomPub?'친구만으로':'공개로'):'','',()=>{roomPub=!roomPub;Net.send({t:'vs',v:roomPub?1:0});beatRoom();openRoom()})}b.append(L);if(!Voice.key){const vb=h('button','mid jua','로그인하고 음성대화 하기');vb.style.cssText='width:100%;margin-top:12px';vb.onclick=()=>openAcc();b.append(vb)}
 }
 function openPlay(){const b=openPop('play','놀거리'),L=h('div','list');
   row(L,'OX 퀴즈','민주광장에서 정답 쪽으로 뛰기. 혼자도 가능','시작','pk',()=>askGame('ox'));row(L,'술래잡기','75초 동안 술래를 가장 짧게 한 사람이 1등. 술래는 두 배 빨라요','시작','pk',()=>askGame('tag'));row(L,'운동장 한 바퀴','부스터를 먹고 바나나를 피하는 달리기. 혼자도 가능','시작','pk',()=>askGame('race'));row(L,'좀비 피하기','돌진하고 뛰어드는 좀비를 구르기로 피하기. 혼자도 가능','시작','pk',()=>askGame('zom'));row(L,'순위표','로그인한 친구들의 최고 기록','보기','pk',()=>openRank());row(L,'10초 맞추기','딱 10초에 멈추기. 가장 가까운 기록이 친구들에게 보여요','하기','pk',openTen);row(L,'척척문방구','때려서 번 냥으로 무기, 모자, 날개 사기','가기','',()=>{tp(162,-41);if(shopTab===3)shopTab=0;openShop()});row(L,'멍냥펫샵','졸졸 따라다니며 말도 하는 애완동물 데려오기','가기','',()=>{tp(162,36);openPets()});row(L,'추억분식','떡볶이를 사 두면 싸우면서 먹을 수 있어요','가기','',()=>{tp(162,-52);openFood()});row(L,'몬스터 잡으러','잔디공터와 대운동장에 많아요','가기','',()=>{tp(-57,50);closePop()});b.append(L);}
@@ -1937,8 +1940,8 @@ function enter(code,fresh){
   Net.start(code,fresh).catch(()=>toast('연결 준비를 못 했어요. https 주소로 열어 주세요',5000));if(location.protocol!=='file:')try{history.replaceState(null,'','?r='+code)}catch(e){}
   toast(fresh?'왼쪽 위 버튼으로 친구를 불러요. 기다리는 동안 몬스터 사냥!':'친구들을 찾는 중…',4500);awake();
 }
-$('#go').onclick=()=>enter(newCode(),true);
-$('#join').onclick=()=>{const i=$('#code'),c=i.value.toUpperCase().replace(/[^A-Z]/g,'');if($('#codeRow').hidden){$('#codeRow').hidden=false;$('#join').classList.add('pk');$('#go').classList.remove('pk');i.focus();return}if(c.length!==6){i.value='';i.placeholder='영어 6글자를 적어 주세요';i.focus();return}enter(c,false)};
+$('#go').onclick=()=>{if(Acc.s)openMake();else{roomPub=false;enter(newCode(),true)}};
+$('#join').onclick=()=>{const i=$('#code'),c=i.value.toUpperCase().replace(/[^A-Z]/g,'');if($('#codeRow').hidden){$('#codeRow').hidden=false;$('#join').classList.add('pk');$('#go').classList.remove('pk');i.focus();return}if(c.length!==6){i.value='';i.placeholder='영어 6글자를 적어 주세요';i.focus();return}if(outOf.has(c)){$('#sub').textContent='관리자가 내보낸 방이라 다시 들어갈 수 없어요';return}roomPub=false;enter(c,false)};
 $('#code').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('#join').click()};
 /* 나가기: 실수로 누르지 않게 두 번 눌러야 나감 */
 let exitT;const exitOff=()=>{clearTimeout(exitT);$('#bExit').className='glass';$('#bExit').textContent='나가기'};
@@ -2250,7 +2253,7 @@ const GID=window.RU_GID||'500391456073-d45a6gvve08j17sglck5aivsjf991ahu.apps.goo
 const Acc={
   ...{s:'',id:'',rev:0,at:0},...store.get('acc',{}),dirty:!!store.get('accd',0),busy:false,clash:null,next:0,
   keep(){store.set('acc',{s:this.s,id:this.id,rev:this.rev,at:this.at})},
-  async api(o,quick){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(GATE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...o,...(this.s?{s:this.s}:{})}),signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer',keepalive:!!quick}),j={c:r.status,...await r.json()};if(j.c===401&&o.a!=='login'&&this.s)this.forget('로그인이 풀렸어요. 기록은 이 기기에 그대로 있어요');if(j.c===410)this.out();return j}finally{clearTimeout(t)}},
+  async api(o,quick){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(GATE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...o,...(this.s?{s:this.s}:{})}),signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer',keepalive:!!quick}),j={c:r.status,...await r.json()};if(j.c===401&&o.a!=='login'&&this.s)this.forget('로그인이 풀렸어요. 기록은 이 기기에 그대로 있어요');if(j.c===403&&j.ban&&this.s){const p=playing,m='관리자가 이 계정을 막았어요';this.forget();if(p)leave(m);else $('#sub').textContent=m}if(j.news)gotNews(j.news);if(j.c===410)this.out();return j}finally{clearTimeout(t)}},
   /* 다른 기기에서 로그인함: 마지막 기록을 저장하고 로그아웃, 방에 있었으면 나감 */
   async out(){if(this.outing||!this.s)return;this.outing=true;let ok=!this.dirty;if(!ok&&!this.clash)try{const j=await this.api({a:'save',rev:this.rev,...this.pack()});ok=j.c===200}catch(e){}if(this.s){if(ok)this.clean();this.gone()}this.outing=false},
   gone(){const was=playing,m='다른 기기에서 로그인해서 이 기기는 로그아웃했어요';this.forget();if(was)leave(m);else $('#sub').textContent=m;if(['acc','rank','clash'].includes(popK))closePop();Sfx.no()},
@@ -2267,7 +2270,7 @@ const Acc={
   blank:()=>bag.lv<=1&&!bag.xp&&!bag.coin&&bag.w.length<2&&bag.h.length<2&&bag.g.length<2&&bag.p.length<2,
   /* 서버 기록과 이 폰 기록 맞추기 */
   settle(j,first){
-    this.name=j.name;if(j.vk)Voice.take(j.vk);const r=j.data&&readBackup(j.data);
+    this.name=j.name;this.adm=!!j.adm;if(j.vk)Voice.take(j.vk);const r=j.data&&readBackup(j.data);
     if(!r||j.data===makeBackup()){this.rev=j.rev;this.keep();if(r)this.clean();else{this.touch();this.save()}return}
     const o=store.get('accold',0),mine=first?!this.blank()&&!(o&&o.id===j.id&&o.d===makeBackup()):this.dirty; // 전에 이 계정으로 저장까지 마친 그대로면 묻지 않음
     if(!mine){if(first||j.rev!==this.rev){useBackup(r);this.rev=j.rev;this.at=Date.now();this.keep();this.clean()}return}
@@ -2282,7 +2285,7 @@ const Acc={
     this.s='';let j=await this.api({a:'login',cred});if(j.c!==200||!j.s)return j;Object.assign(this,{s:j.s,id:j.id,rev:0,clash:null});this.keep();
     if(j.wait){gWait('다른 기기에서 하던 기록을 가져오는 중이에요…');for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,3000));try{const m=await this.api({a:'me'});if(m.c===200){j={...m,s:j.s};if(!m.old)break}}catch(e){}if(!this.s)return{c:0}}}
     this.settle(j,true);accUI();loadRooms();return j},
-  forget(msg){const v=!!this.s;if(v&&!this.dirty)store.set('accold',{id:this.id,d:makeBackup()});this.s=this.id='';this.rev=this.at=0;this.clash=null;store.set('acc',{});this.clean();if(v){Voice.drop();if(msg&&playing)toast(msg,4000)}accUI();showRooms([])},
+  forget(msg){const v=!!this.s;if(v&&!this.dirty)store.set('accold',{id:this.id,d:makeBackup()});this.s=this.id='';this.adm=false;this.rev=this.at=0;this.clash=null;store.set('acc',{});this.clean();if(v){Voice.drop();if(msg&&playing)toast(msg,4000)}accUI();showRooms([])},
   async start(){if(!this.s)return;accUI();try{const j=await this.api({a:'me'});if(j.c===200)this.settle(j,false)}catch(e){}accUI();loadRooms()}
 };
 {const o=store.set;store.set=(k,v)=>{o(k,v);if(k==='bag'||k==='look'||k==='name')Acc.touch()}}
@@ -2296,9 +2299,10 @@ let delSure=0;
 function openAcc(){
   const b=openPop('acc',Acc.s?'내 계정':'로그인'),L=h('div','list');
   if(Acc.s){
+    if(Acc.adm)row(L,'관리자','방, 사람, 가입과 공지를 관리해요','열기','pk',()=>openAdmin());
     row(L,Acc.clash?'기록을 골라 주세요':'기록 저장',Acc.clash?'다른 기기의 기록과 달라요':Acc.at?`계정에 저장했어요 · ${agoText(Acc.at)}`:'저장하는 중이에요',Acc.clash?'고르기':'지금 저장',Acc.clash?'pk':'',()=>{if(Acc.clash)Acc.choose();else{Acc.touch();Acc.save()}});
     row(L,'순위표','레벨, 달리기, 좀비 피하기, 10초 맞추기','보기','pk',openRank);
-    const hid=!!store.get('hide',0);row(L,'열린 방 목록에 내 방 보이기',hid?'꺼짐 · 방 코드를 아는 친구만 들어와요':'켜짐 · 전에 같이 놀았던 친구가 보고 바로 들어와요',hid?'켜기':'끄기',hid?'pk':'',()=>{store.set('hide',hid?0:1);beatRoom();openAcc()});
+    const hid=!!store.get('hide',0);row(L,'방 목록에 내 이름 보이기',hid?'꺼짐 · 내가 어느 방에 있는지 친구에게 안 보여요':'켜짐 · 전에 같이 놀았던 친구가 보고 놀러 와요',hid?'켜기':'끄기',hid?'pk':'',()=>{store.set('hide',hid?0:1);beatRoom();openAcc()});
     row(L,'예전 백업 코드','전에 복사해 둔 코드가 있으면 되돌릴 수 있어요','넣기','',openBackup);
     row(L,'로그아웃','기록은 이 폰과 계정에 모두 남아요','로그아웃','',async()=>{await Acc.save();try{await Acc.api({a:'out'})}catch(e){}Acc.forget();openAcc()});
     const sure=performance.now()<delSure;row(L,'계정 지우기','서버의 기록과 순위를 모두 지워요. 이 폰의 기록은 남아요',sure?'정말 지우기':'지우기',sure?'pk':'',async()=>{if(!sure){delSure=performance.now()+6000;openAcc();return}try{const j=await Acc.api({a:'del'});if(j.c===200){Acc.forget();openAcc()}}catch(e){toast('지우지 못했어요. 잠시 뒤에 다시 해 주세요')}});
@@ -2313,16 +2317,49 @@ const gWait=t=>{const p=$('#popB .gbtn + .small');if(popK==='acc'&&p)p.textConte
 async function gotGoogle(cred){
   let j;if(popK!=='acc')openAcc();gWait('로그인하는 중…');try{j=await Acc.login(cred)}catch(e){j={c:0}}
   if(j.c===200&&Acc.s){Sfx.up();if(popK!=='clash')openAcc();if(playing)toast('로그인했어요. 이제 음성대화를 할 수 있어요');return}
-  openAcc();setTimeout(()=>gWait(j.full?'가입할 수 있는 자리가 다 찼어요':j.many?'오늘은 가입이 너무 많아요. 내일 다시 해 주세요':'로그인하지 못했어요. 다시 해 주세요'),60);
+  openAcc();setTimeout(()=>gWait(j.full?'가입할 수 있는 자리가 다 찼어요':j.ban?'관리자가 막은 계정이에요':j.closed?'지금은 새로 가입할 수 없어요. 초대한 친구에게 물어봐 주세요':j.many?'오늘은 가입이 너무 많아요. 내일 다시 해 주세요':'로그인하지 못했어요. 다시 해 주세요'),60);
 }
-/* 열린 방: 같은 방에서 만난 적 있는 친구의 방을 처음 화면에 보여 줌 */
-function showRooms(l){const e=$('#rooms');e.hidden=!l.length;e.replaceChildren(h('span','small','열린 방'),...l.map(r=>{const b=h('button','',`${r.who.slice(0,3).join(', ')} · ${r.n}명`);b.onclick=()=>{$('#codeRow').hidden=false;$('#code').value=r.code;$('#join').click()};return b}))}
+/* 방 공개 여부: 방장이 정하고 모두 같은 값을 씀. 기본은 친구만 */
+let roomPub=false;
+function openMake(){const b=openPop('make','어떤 방을 만들까요?');for(const [v,t,d] of [[0,'친구만','전에 같이 놀았던 친구와 초대한 친구만 들어와요'],[1,'공개','로그인한 사람 누구나 방 목록에서 보고 들어와요. 모르는 사람이 올 수도 있어요']]){const x=h('button','big2');x.append(h('b','',t),h('span','',d));x.onclick=()=>{closePop();roomPub=!!v;enter(newCode(),true)};b.append(x)}}
+/* 방 목록: 공개 방과, 만난 적 있는 친구가 있는 방 */
+let Rooms=[];
+function showRooms(l){Rooms=l;$('#roomsN').hidden=!l.length;$('#roomsN').textContent=l.length;if(popK==='rooms')openRooms(true)}
+const joinRoom=c=>{closePop();$('#codeRow').hidden=false;$('#code').value=c;$('#join').click()};
+const roomRow=(L,r)=>{const full=r.n>=MAXP;row(L,r.who.length?r.who.slice(0,4).join(', '):'이름을 숨긴 친구',`${r.n}명 · ${r.pub?'공개':'친구만'}`,full?'가득 참':'들어가기',full?'off':'pk',()=>{if(!full)joinRoom(r.code)})};
+function openRooms(keep){
+  const b=openPop('rooms','방 목록');if(!Acc.s){b.append(h('p','small','로그인하면 열려 있는 방을 보고 바로 들어갈 수 있어요. 로그인하지 않았으면 방 코드나 초대 링크로 들어가 주세요'));const k=h('button','mid pk jua','구글로 로그인');k.style.cssText='width:100%;margin-top:12px';k.onclick=openAcc;b.append(k);return}
+  if(!keep)loadRooms();if(!Rooms.length){b.append(h('p','small','지금 열린 방이 없어요. 방을 만들어서 친구를 불러 보세요'));return}const L=h('div','list');for(const r of Rooms)roomRow(L,r);b.append(L)}
+$('#roomsB').onclick=()=>openRooms();
 let roomsT=0;async function loadRooms(){roomsT=Date.now();if(!Acc.s||playing){if(!Acc.s)showRooms([]);return}try{const j=await Acc.api({a:'rooms'});if(!playing&&j.c===200&&Array.isArray(j.rooms))showRooms(j.rooms)}catch(e){}}
-let beatT2=0;async function beatRoom(){beatT2=Date.now();if(!Acc.s||!playing)return;try{await Acc.api({a:'in',code:Net.code,hide:store.get('hide',0)?1:0,n:Net.peers.size+1})}catch(e){}}
+/* 공지: 한 번만 보여 줌 */
+function gotNews(n){if(!n||!n.m||n.t<=store.get('newsT',0))return;store.set('newsT',n.t);if(playing){toast('공지 · '+n.m,8000);log('','공지: '+n.m);Sfx.bell()}else if(!popK){const b=openPop('news','공지');b.append(h('p','',n.m))}else store.set('newsT',0)}
+/* ============ 관리자 ============
+   누가 관리자인지는 서버가 구글 계정으로 판단하고, 아래 기능도 모두 서버가 다시 확인함. 여기 화면을 고쳐도 권한은 생기지 않음 */
+const KPUB=window.RU_KPUB||{kty:'EC',crv:'P-256',x:'ICJuO6aZwM-HAp4d5yV8Q84DWhcvzuEv--tXRcU9i7A',y:'WSM89NQYK2pqxnoEii1IbLkFMLxaK5Jd9059ByWx2J8'};
+async function kickOut(p){try{const j=await Acc.api({a:'kick',code:Net.code,who:p.id});if(j.c!==200)throw 0;const o={t:'kk',w:p.id,at:j.t,sig:j.sig};Net.send(o);setTimeout(()=>kicked(o),300);toast(`${p.name} 님을 내보냈어요`);closePop()}catch(e){toast('내보내지 못했어요. 잠시 뒤에 다시 해 주세요')}}
+/* 내보내기 도장이 진짜인지 확인한 뒤에만 따름 */
+const outOf=new Set();
+async function kicked(o){const code=Net.code;try{if(typeof o.w!=='string'||!/^[0-9a-f]{128}$/.test(o.sig))return;const k=await crypto.subtle.importKey('jwk',KPUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,Uint8Array.from(o.sig.match(/../g),v=>parseInt(v,16)),new TextEncoder().encode(`kick|${code}|${o.w}|${o.at}`))||Net.code!==code)return;
+  if(o.w===Net.id){outOf.add(code);leave('관리자가 방에서 내보냈어요');menuJoin('')}else{Net.out.add(o.w);const p=Net.peers.get(o.w);if(p)Net.drop(p)}}catch(e){}}
+const dayText=t=>{const d=new Date(t);return`${d.getFullYear()%100}.${d.getMonth()+1}.${d.getDate()}`};let admTab=0;
+async function openAdmin(){
+  if(!Acc.adm)return;const b=openPop('admin','관리자'),t=h('div','tabs'),box=h('div','');['방','사람','가입·공지'].forEach((n,i)=>{const x=h('button',i===admTab?'on':'',n);x.onclick=()=>{admTab=i;openAdmin()};t.append(x)});b.append(t,box);const q=h('p','small','불러오는 중…');box.append(q);
+  const T=admTab,get=async o=>{const j=await Acc.api(o);if(j.c!==200)throw 0;return j},still=()=>popK==='admin'&&admTab===T&&box.isConnected,L=h('div','list');
+  try{
+    if(T===0){const j=await get({a:'rooms',all:1});if(!still())return;if(!j.rooms.length){q.textContent='지금 열린 방이 없어요';return}for(const r of j.rooms){const x=row(L,r.who.join(', '),`${r.code} · ${r.n}명 · ${r.pub?'공개':'친구만'}`,playing?'':'들어가기','pk',()=>joinRoom(r.code))}box.replaceChildren(h('p','small','로그인한 사람이 있는 방만 보여요. 내보내기는 그 방에 들어가서 방 버튼을 누르면 돼요'),L)}
+    if(T===1){const j=await get({a:'users'});if(!still())return;for(const u of j.users){const x=row(L,(u.name||'이름 없음')+(u.adm?' (관리자)':'')+(u.ban?' (막힘)':''),`Lv.${u.lv} · ${u.on_?'지금 방에 있음':'마지막 '+agoText(u.seen)} · 가입 ${dayText(u.made)}`,u.adm?'':u.ban?'풀기':'막기',u.ban?'':'',async()=>{const k=x.lastChild;if(!u.ban&&k.textContent!=='정말요?'){k.textContent='정말요?';k.classList.add('pk');return}try{await get({a:'ban',id:u.id,on:u.ban?0:1});openAdmin()}catch(e){toast('바꾸지 못했어요')}})}box.replaceChildren(h('p','small',`가입한 사람 ${j.total}명. 막으면 로그인과 음성대화를 못 하고 방에서도 나가요`),L)}
+    if(T===2){const [j,u,n]=[await get({a:'users'}),await get({a:'use'}),await get({a:'pub'})];if(!still())return;
+      row(L,j.closed?'새 가입 닫힘':'새 가입 열림',j.closed?'이미 가입한 사람만 로그인할 수 있어요':'구글 계정이 있으면 누구나 가입할 수 있어요',j.closed?'열기':'닫기',j.closed?'':'pk',async()=>{try{await get({a:'close',on:j.closed?0:1});openAdmin()}catch(e){toast('바꾸지 못했어요')}});
+      row(L,'음성 중계 사용량',u.month===undefined?'지금은 확인할 수 없어요':`이번 달 ${(u.month/1e9).toFixed(2)}GB (${(u.lim/1e9)|0}GB에서 멈춤) · 오늘 ${(u.day/1e9).toFixed(2)}GB`);
+      const f=h('div','field'),i=h('input'),k=h('button','mid pk jua','보내기');i.id='newsIn';i.maxLength=100;i.placeholder='모두에게 보낼 공지 (100글자까지)';i.setAttribute('aria-label','공지');f.append(i,k);const z=h('p','small',n.news?`지금 공지: ${n.news.m} (${agoText(n.news.t)})`:'지금 떠 있는 공지가 없어요. 공지는 7일 동안 보여요');k.onclick=async()=>{const m=i.value.trim();if(!m){i.focus();return}try{await get({a:'news',m});openAdmin()}catch(e){toast('보내지 못했어요')}};box.replaceChildren(L,f,z);if(n.news){const d=h('button','mid jua sm','공지 내리기');d.style.marginTop='10px';d.onclick=async()=>{try{await get({a:'news',m:''});openAdmin()}catch(e){}};box.append(d)}}
+  }catch(e){if(still())q.textContent='불러오지 못했어요. 잠시 뒤에 다시 해 주세요'}
+}
+let beatT2=0;async function beatRoom(){beatT2=Date.now();if(!Acc.s||!playing)return;try{await Acc.api({a:'in',code:Net.code,hide:store.get('hide',0)?1:0,pub:roomPub?1:0,n:Net.peers.size+1})}catch(e){}}
 let wasIn=false,savT=Date.now();
 function accTick(){
   const n=Date.now();if(playing!==wasIn){wasIn=playing;if(playing)setTimeout(beatRoom,1500);else{Acc.save();if(Acc.clash)Acc.choose();if(Acc.s)Acc.api({a:'bye'}).catch(()=>{});setTimeout(loadRooms,800)}}
-  if(!Acc.s||document.hidden)return;if(playing&&n-beatT2>15000)beatRoom();if(!playing&&n-roomsT>30000)loadRooms();if(n-savT>60000){savT=n;Acc.save()}
+  if(!Acc.s||document.hidden)return;if(playing&&n-beatT2>15000)beatRoom();if(!playing&&n-roomsT>(popK==='rooms'?8000:30000))loadRooms();if(n-savT>60000){savT=n;Acc.save()}
 }
 setInterval(accTick,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)Acc.save(true)});addEventListener('pagehide',()=>Acc.save(true));
 /* 순위표 */
@@ -2332,7 +2369,7 @@ async function openRank(){
   const q=h('p','small','불러오는 중…');b.append(q);await Acc.save();let j;try{j=await Acc.api({a:'rank'})}catch(e){}if(popK!=='rank')return;if(!j||j.c!==200){q.textContent='불러오지 못했어요. 잠시 뒤에 다시 해 주세요';return}
   const K=[['레벨','lv',v=>'Lv.'+v],['달리기','race',tenText],['좀비','zom',v=>v.toFixed(1)+'초'],['10초','ten',tenText]],draw=()=>{const t=h('div','tabs'),L=h('div','list');K.forEach((x,i)=>{const g=h('button',i===rankTab?'on':'',x[0]);g.onclick=()=>{rankTab=i;draw()};t.append(g)});const l=j[K[rankTab][1]]||[];
     for(const x of l){const r=row(L,`${x.r}위  ${x.name}`,'');r.classList.toggle('mine',!!x.me);r.append(h('b','',K[rankTab][2](x.v)))}b.replaceChildren(t,l.length?L:h('p','small','아직 기록이 없어요. 첫 번째가 되어 보세요'))};draw()}
-$('#acc').onclick=openAcc;accUI();Acc.start();
+$('#acc').onclick=openAcc;accUI();Acc.start();if(!Acc.s)Acc.api({a:'pub'}).catch(()=>{});
 
 </script>
 </body>

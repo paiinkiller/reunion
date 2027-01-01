@@ -1322,7 +1322,12 @@ const saveBag=()=>store.set('bag',bag);
 const me={x:20,y:0,z:4,vy:0,r:0,hp:100,down:0,kx:0,kz:0,cd:0,safe:0,fast:0,bub:null,tag:null,av:null};
 let playing=false,yaw=0,pitch=.34,camD=8,last=performance.now(),menuAv=null;
 /* 다음 레벨까지 필요한 경험치: 뒤로 갈수록 가파르게 늘어남 */
-const xpNeed=()=>Math.round(40+bag.lv*12+bag.lv**3*.055);
+/* 성장 속도 (사용자 결정): 혼자 24시간 쉬지 않고 사냥해서 100레벨까지 7일(168시간), 무기·모자·날개·동물은 한 종류를 모두 사는 데 각각 7일.
+   값과 경험치는 cal.cjs로 계산한 것. 몬스터 피나 보상을 바꾸면 다시 계산할 것 */
+const xpNeed=()=>Math.round(40+bag.lv*12+bag.lv**3*1.72);
+for(const [A,p] of [[WEAPONS,[20,41,82,170,340,690,1400,2800,5700,12000,24000,48000,97000,200000,400000,810000,1700000,3300000,6800000,14000000]],[HATS,[60,110,210,410,770,1500,2700,5200,9800,19000,35000,66000,130000,240000,450000,850000,1600000,3000000,5700000,11000000]],[WINGS,[80,150,270,500,920,1700,3100,5700,11000,19000,36000,66000,120000,220000,410000,750000,1400000,2500000,4700000,8600000]],[PETS,[100,190,340,640,1200,2200,4100,7500,14000,26000,48000,89000,170000,310000,570000,1100000,2000000,3600000,6700000,12000000]]])A.slice(1).sort((a,b)=>a.c-b.c).forEach((x,i)=>x.c=p[i]);
+/* 큰 돈은 짧게: 12,345 → 1.2만, 14,000,000 → 1,400만 */
+const won=n=>n<10000?n.toLocaleString():(n<1e6?(Math.floor(n/1000)/10).toLocaleString():Math.floor(n/1e4).toLocaleString())+'만';
 const people=()=>[{id:Net.id,me:true,x:me.x,z:me.z,name:myName},...[...Net.peers.values()].map(p=>({id:p.id,x:p.x,z:p.z,name:p.name}))];
 const nameOf=id=>id===Net.id?myName:(Net.peers.get(id)||{}).name||'친구';
 
@@ -1333,7 +1338,7 @@ function log(who,text){
   if(!who){const n=performance.now();if(n-(logT.get(text)??-1e9)<10000)return;logT.set(text,n);if(logT.size>80)logT.clear()} // 똑같은 알림은 10초에 한 번만
   const p=document.createElement('p');if(who){const b=document.createElement('b');b.textContent=who;p.append(b)}else p.className='sys';p.append(text);const L=$('#log');L.append(p);while(L.children.length>5)L.firstChild.remove();setTimeout(()=>{p.style.opacity=0;setTimeout(()=>p.remove(),700)},who?14000:6000)}
 function hud(){
-  $('#lv').textContent='Lv.'+bag.lv+(bag.lv>=LVMAX?' 최고':'');$('#coin').textContent=bag.coin.toLocaleString()+'냥';$('#hpb').style.width=clamp(me.hp,0,100)+'%';$('#xpb').style.width=(bag.lv>=LVMAX?100:bag.xp/xpNeed()*100)+'%';
+  $('#lv').textContent='Lv.'+bag.lv;$('#coin').textContent=won(bag.coin)+'냥';$('#hpb').style.width=clamp(me.hp,0,100)+'%';$('#xpb').style.width=(bag.lv>=LVMAX?100:bag.xp/xpNeed()*100)+'%';
   const n=Net.peers.size+1;$('#roomT').textContent=n>1?n+'명 모임':'친구 부르기';$('#dot').className=Net.online?'ok':'';$('#codeT').textContent=Net.code;potUI();
 }
 const v3=new THREE.Vector3();
@@ -1430,7 +1435,7 @@ function hurt(id,d,by,kx,kz){
   const o=mons.get(id);if(!o)return;o.hp-=d;o.lt=performance.now();o.by.add(by);o.tgt=by;o.anger=7;const k=isB(o.ty)?1.5:9;o.kx=clamp(kx,-1,1)*k;o.kz=clamp(kz,-1,1)*k;if(o.hp>0)return;
   const m={t:'k',i:id,y:o.ty,by:nearBy(o.by,o,isB(o.ty)?40:28),x:+o.x.toFixed(1),z:+o.z.toFixed(1)};if(Net.peers.size)Net.send({...m});monDied(m.i,m.y,m.by,m.x,m.z);sendMons();
 }
-function gain(c,xp,x,z){const pb=1+(PETS[look.pt].a||0)/100;c=Math.round(c*pb);xp=Math.round(xp*pb);bag.coin+=c;bag.xp+=xp;num('+'+c.toLocaleString()+'냥',x,2.300,z,'c');const l0=bag.lv;while(bag.xp>=xpNeed()&&bag.lv<LVMAX){bag.xp-=xpNeed();bag.lv++}if(bag.lv>l0){me.hp=100;Sfx.up();petSay('lv');toast(bag.lv>=LVMAX?'최고 레벨 100을 달성했어요!':`레벨 ${bag.lv}! 더 세게 때려요`,3000);burst(me.x,1.500,me.z,'#ffc35c',24,7)}if(bag.lv>=LVMAX)bag.xp=0;saveBag();hud()}
+function gain(c,xp,x,z){const pb=1+(PETS[look.pt].a||0)/100;c=Math.round(c*pb);xp=Math.round(xp*pb);bag.coin+=c;bag.xp+=xp;num('+'+won(c)+'냥',x,2.300,z,'c');const l0=bag.lv;while(bag.xp>=xpNeed()&&bag.lv<LVMAX){bag.xp-=xpNeed();bag.lv++}if(bag.lv>l0){me.hp=100;Sfx.up();petSay('lv');toast(bag.lv>=LVMAX?'최고 레벨 100을 달성했어요!':`레벨 ${bag.lv}! 더 세게 때려요`,3000);burst(me.x,1.500,me.z,'#ffc35c',24,7)}if(bag.lv>=LVMAX)bag.xp=0;saveBag();hud()}
 function monDied(id,ty,by,x,z){
   const o=mons.get(id),T=MON[ty];if(!T)return;if(o){x=o.g.position.x;z=o.g.position.z;delMon(o)}
   burst(x,1,z,['#8fd694','#d83f68','#a78fd6','#e58a4e','#ffc35c','#a06a4c','#d6923f','#4fae74','#fdfbf4'][ty],isB(ty)?50:16,isB(ty)?10:6);if(dist({x,z},me)<30)Sfx.coin();
@@ -1836,12 +1841,12 @@ function openPlay(){const b=openPop('play','놀거리'),L=h('div','list');
 /* 떡볶이: 미리 사 두고 싸우면서 먹는 회복약 */
 const FOOD=10,FOODMAX=99;let eatT=0;bag.pot=clamp(bag.pot|0,0,FOODMAX);
 function potUI(){$('#potN').textContent=bag.pot;$('#pot').classList.toggle('none',!bag.pot)}
-function openFood(){const b=openPop('food','추억분식');b.append(h('p','small',`가진 돈 ${bag.coin.toLocaleString()}냥 · 가진 떡볶이 ${bag.pot}개`));const L=h('div','list');
+function openFood(){const b=openPop('food','추억분식');b.append(h('p','small',`가진 돈 ${won(bag.coin)}냥 · 가진 떡볶이 ${bag.pot}개`));const L=h('div','list');
   for(const n of [1,5,10]){const c=n*FOOD,no=bag.coin<c||bag.pot+n>FOODMAX;row(L,`떡볶이 ${n}개`,n===1?'먹으면 체력이 가득 차고 발이 빨라져요':`한 개에 ${FOOD}냥`,c+'냥',no?'off':'pk',()=>{if(bag.pot+n>FOODMAX){toast(`떡볶이는 ${FOODMAX}개까지 들 수 있어요`);return}if(bag.coin<c){toast('냥이 모자라요');Sfx.no();return}bag.coin-=c;bag.pot+=n;saveBag();hud();Sfx.coin();openFood()})}b.append(L)}
 function eat(){if(!playing||me.down>0)return;if(!bag.pot){openFood();return}const n=performance.now();if(n-eatT<600)return;if(me.hp>=100){toast('체력이 가득해요. 아껴 두세요');return}eatT=n;bag.pot--;me.hp=100;me.fast=25;saveBag();hud();Sfx.up();petSay('eat');say(me,'🍢',1);num('체력 가득',me.x,2.300,me.z,'c')}
 let shopTab=0;
-function openShop(){const pet=shopTab===3,b=openPop('shop',pet?'멍냥펫샵':'척척문방구');b.append(h('p','small',`가진 돈 ${bag.coin.toLocaleString()}냥`));const L=h('div','list');
-  const item=(arr,own,key,i,t)=>{const o=arr[i],has=own.includes(i),on=look[key]===i;return row(L,o.n,t,on?'사용 중':has?'쓰기':o.c.toLocaleString()+'냥',on||(!has&&bag.coin<o.c)?'off':has?'':'pk',()=>{if(on)return;if(!has){if(bag.coin<o.c){toast('냥이 모자라요. 몬스터를 더 때려요');Sfx.no();return}bag.coin-=o.c;own.push(i);Sfx.coin()}look[key]=i;store.set('look',look);saveBag();me.av.set(look);Net.hello(false);hud();if(key==='pt'&&i)setTimeout(()=>petSay('buy',true),500);const y=$('#pop section').scrollTop;openShop();$('#pop section').scrollTop=y})};
+function openShop(){const pet=shopTab===3,b=openPop('shop',pet?'멍냥펫샵':'척척문방구');b.append(h('p','small',`가진 돈 ${won(bag.coin)}냥`));const L=h('div','list');
+  const item=(arr,own,key,i,t)=>{const o=arr[i],has=own.includes(i),on=look[key]===i;return row(L,o.n,t,on?'사용 중':has?'쓰기':won(o.c)+'냥',on||(!has&&bag.coin<o.c)?'off':has?'':'pk',()=>{if(on)return;if(!has){if(bag.coin<o.c){toast('냥이 모자라요. 몬스터를 더 때려요');Sfx.no();return}bag.coin-=o.c;own.push(i);Sfx.coin()}look[key]=i;store.set('look',look);saveBag();me.av.set(look);Net.hello(false);hud();if(key==='pt'&&i)setTimeout(()=>petSay('buy',true),500);const y=$('#pop section').scrollTop;openShop();$('#pop section').scrollTop=y})};
   const t=h('div','seas three');['무기','모자','날개'].forEach((n,i)=>{const x=h('button',i===shopTab?'on':'',n);x.onclick=()=>{shopTab=i;openShop();$('#pop section').scrollTop=0};t.append(x)});if(!pet)b.append(t);
   const by=a=>a.map((o,i)=>i).sort((x,y)=>a[x].c-a[y].c);
   if(!shopTab)by(WEAPONS).forEach(i=>item(WEAPONS,bag.w,'w',i,`${WEAPONS[i].t} · 힘 ${WEAPONS[i].d.toLocaleString()}`));else if(pet)by(PETS).forEach(i=>{const r=item(PETS,bag.p,'pt',i,i?`${PETS[i].t} · 냥·경험치 +${PETS[i].a}%`:PETS[i].t);r.classList.add('pr');r.prepend(petThumb(i))});else if(shopTab===2)by(WINGS).forEach(i=>item(WINGS,bag.g,'wg',i,i?`이동 속도 +${WINGS[i].a}%`:'이동 속도 그대로'));else by(HATS).forEach(i=>item(HATS,bag.h,'hat',i,i?`공격 속도 +${HATS[i].a}%`:'공격 속도 그대로'));b.append(L)}
@@ -2230,7 +2235,7 @@ function readBackup(t){
     const g={coin:num(),xp:num(),lv:clamp(num(),1,LVMAX),w:set(WEAPONS.length),h:set(HATS.length),g:set(WINGS.length),race:num(),ten:num(),zom:num()/10,pot:clamp(num(),0,FOODMAX)},l={};for(const k of LOOKK)l[k]=num();const n=num(),nm=new TextDecoder().decode(new Uint8Array(b.slice(i,i+n))).slice(0,8);i+=n;g.p=[0];if(i<b.length){g.p=set(PETS.length);l.pt=num();if(i<b.length)l.bt=num();if(i<b.length)l.jb=num()}/* 뒤에 덧붙인 칸: 예전 코드에는 없음 */return{bag:g,look:cleanLook(l),name:nm}
   }catch(e){return null}
 }
-const bkText=(n,g)=>`${n||'이름 없음'} · Lv.${g.lv} · ${g.coin.toLocaleString()}냥 · 무기 ${g.w.length-1} · 모자 ${g.h.length-1} · 날개 ${g.g.length-1} · 동물 ${g.p.length-1}`;
+const bkText=(n,g)=>`${n||'이름 없음'} · Lv.${g.lv} · ${won(g.coin)}냥 · 무기 ${g.w.length-1} · 모자 ${g.h.length-1} · 날개 ${g.g.length-1} · 동물 ${g.p.length-1}`;
 function useBackup(r){
   Object.assign(bag,r.bag);saveBag();look=r.look;store.set('look',look);if(r.name){myName=r.name;store.set('name',myName);$('#name').value=myName}
   menuAv.set(look);drawOpts();if(playing){me.av.set(look);me.hp=100;hud();Net.hello(false)}Sfx.up();

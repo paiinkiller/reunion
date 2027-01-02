@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>오랜만이구먼</title>
+<title>연스코드</title>
 <meta name="description" content="친구만나기">
-<meta property="og:title" content="오랜만이구먼 · 3D 동창회">
+<meta property="og:title" content="연스코드 · 친구들과 음성대화">
 <meta property="og:description" content="링크를 누르면 바로 들어와요. 앱 설치는 필요 없어요.">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -175,8 +175,8 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 
 <div id="menu">
   <header>
-    <h1>오랜만이구먼</h1>
-    <p id="sub">고품격 3D 모임</p>
+    <h1>연스코드</h1>
+    <p id="sub">친구들과 음성대화</p>
     <div id="kakao" hidden><span>카카오톡 안에서는 마이크가 안 될 수 있어요.</span><button class="mid" id="kakaoBtn">브라우저로 열기</button></div>
   </header>
   <div id="sheet">
@@ -2243,7 +2243,7 @@ function openPop(k,title){popK=k;$('#popT').textContent=title;$('#popB').replace
 function closePop(){$('#pop').hidden=true;popK=''}
 const row=(L,t,s,b,cls,fn)=>{const r=h('div'),g=h('div','g');g.append(h('b','',t),h('span','',s));r.append(g);if(b){const x=h('button','mid jua '+(cls||''),b);x.onclick=fn;r.append(x)}L.append(r);return r};
 const link=()=>location.origin==='null'||location.protocol==='file:'?'':location.origin+location.pathname+'?r='+Net.code;
-async function invite(){const u=link();if(!u){toast('방 코드 '+Net.code);return}try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title:'오랜만이구먼',text:'친구만나기',url:u});return}await navigator.clipboard.writeText(u);toast('초대 링크를 복사했어요')}catch(e){if(e&&e.name==='AbortError')return;const i=$('#linkBox');if(i){i.focus();i.select()}}}
+async function invite(){const u=link();if(!u){toast('방 코드 '+Net.code);return}try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title:'연스코드',text:'친구만나기',url:u});return}await navigator.clipboard.writeText(u);toast('초대 링크를 복사했어요')}catch(e){if(e&&e.name==='AbortError')return;const i=$('#linkBox');if(i){i.focus();i.select()}}}
 function openRoom(){
   const b=openPop('room','우리 방');const f=h('div','field');f.style.marginTop=0;const i=h('input');i.id='linkBox';i.readOnly=true;i.value=link()||Net.code;i.setAttribute('aria-label','초대 링크');f.append(i);const x=h('button','mid pk jua','친구 부르기');x.onclick=invite;f.append(x);b.append(f,h('p','small',`방 코드 ${Net.code} · 최대 ${MAXP}명`+(Net.online?'':' · 서버에 연결하는 중')));
   const L=h('div','list');row(L,myName+' (나)',`Lv.${bag.lv} · 10초 ${bag.ten?tenText(bag.ten):'-'} · 한 바퀴 ${bag.race?(bag.race/1000).toFixed(2)+'초':'-'} · 좀비 ${bag.zom?bag.zom.toFixed(1)+'초':'-'}`);

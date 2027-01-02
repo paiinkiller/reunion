@@ -2378,7 +2378,7 @@ const placeOf=c=>ABC.indexOf(String(c)[5])%4===1?1:0;
 const codeFor=p=>{let c=newCode();while(ABC.indexOf(c[5])%4!==p)c=newCode();return c};
 /* 장소마다 다른 것. O·X 바닥과 트랙은 같은 자리 */
 const WORLD=[
- {n:'에리카 캠퍼스',sq:'민주광장',lake:{...LAKE},track:{...TRACK},room:{...B},ax:-44.5,az:-68,shop:'척척문방구',pet:'멍냥펫샵',food:'추억분식',shopAt:[162,-41],petAt:[162,36],foodAt:[162,-52],hunt:['잔디공터와 대운동장에 많아요',-57,50],homes:HOMES,boss:BOSS,spots:SPOTS,places:PLACES,wait:'친구들이 캠퍼스에서 기다려요'},
+ {n:'대학 캠퍼스',sq:'민주광장',lake:{...LAKE},track:{...TRACK},room:{...B},ax:-44.5,az:-68,shop:'척척문방구',pet:'멍냥펫샵',food:'추억분식',shopAt:[162,-41],petAt:[162,36],foodAt:[162,-52],hunt:['잔디공터와 대운동장에 많아요',-57,50],homes:HOMES,boss:BOSS,spots:SPOTS,places:PLACES,wait:'친구들이 캠퍼스에서 기다려요'},
  {n:'초보자 사냥터',sq:'마당',lake:{x:0,z:-400,w:1,d:1},track:TTRACK,room:ROOM,ax:3,az:-38,shop:'만물상',pet:'짐승 가게',food:'주막',shopAt:[3,-64],petAt:[-24,-64],foodAt:[30,-64],hunt:['다람쥐와 토끼부터. 사슴, 소, 말로 갈수록 세요',0,24],
   homes:[[-6,34,24,TY,8],[-50,-26,26,TY,6],[-46,48,30,TY+1,7],[2,76,24,TY+1,5],[-58,10,26,TY+2,5],[40,76,28,TY+2,4],[70,-46,20,TY+3,4],[-66,76,18,TY+3,3],[54,14,32,TY+4,7]],
   boss:[{ty:TY+5,x:-52,z:20,w:'들판',t0:40,t:40}],places:TPLACES,wait:'친구들이 초보자 사냥터에서 기다려요',
